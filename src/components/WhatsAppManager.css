@@ -1,0 +1,413 @@
+.whatsapp-manager-body {
+  padding: 20px 0;
+  text-align: center;
+}
+
+.sw-modal-close {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 11px;
+  background: rgba(148, 163, 184, 0.09);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.sw-modal-close svg {
+  width: 19px;
+  height: 19px;
+}
+
+.sw-modal-close path {
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.sw-modal-close:hover {
+  border-color: rgba(37, 211, 102, 0.55);
+  background: rgba(37, 211, 102, 0.14);
+  color: #25d366;
+  transform: rotate(90deg);
+}
+
+.sw-modal-close:focus-visible {
+  outline: 3px solid rgba(37, 211, 102, 0.3);
+  outline-offset: 2px;
+}
+
+.whatsapp-manager-body .sw-modal-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.4), rgba(69, 10, 10, 0.72));
+  color: #fecaca;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  text-align: left;
+  box-shadow: 0 8px 22px rgba(127, 29, 29, 0.2);
+}
+
+.whatsapp-manager-body .sw-modal-error::before {
+  content: "!";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #fca5a5;
+  border-radius: 50%;
+  color: #fee2e2;
+  font-weight: 800;
+}
+
+.whatsapp-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text-muted);
+}
+
+.whatsapp-loading .sw-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgba(148, 163, 184, 0.24);
+  border-top-color: #25d366;
+  border-radius: 50%;
+  animation: whatsappSpinner 0.8s linear infinite;
+}
+
+.whatsapp-loading p {
+  max-width: 280px;
+  margin: 0;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.whatsapp-status-loading {
+  min-height: 120px;
+}
+
+@keyframes whatsappSpinner {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whatsapp-loading .sw-spinner {
+    animation: none;
+  }
+}
+
+.whatsapp-connecting-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 12px 6px;
+  text-align: center;
+}
+
+.whatsapp-connecting-icon {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  margin: 2px 0 16px;
+  border: 1px solid rgba(37, 211, 102, 0.35);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(37, 211, 102, 0.2), rgba(16, 185, 129, 0.06));
+  color: #25d366;
+  box-shadow: 0 12px 30px rgba(37, 211, 102, 0.12);
+}
+
+.whatsapp-connecting-icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.whatsapp-connecting-icon path {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.whatsapp-connecting-copy {
+  max-width: 290px;
+}
+
+.whatsapp-connecting-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #25d366;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.whatsapp-connecting-copy h3 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: 1.2rem;
+}
+
+.whatsapp-connecting-copy p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.whatsapp-connecting-progress {
+  display: flex;
+  gap: 6px;
+  margin: 20px 0 18px;
+}
+
+.whatsapp-connecting-progress span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #25d366;
+  animation: whatsappConnectingPulse 1.2s infinite ease-in-out;
+}
+
+.whatsapp-connecting-progress span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.whatsapp-connecting-progress span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes whatsappConnectingPulse {
+  0%, 60%, 100% { opacity: 0.25; transform: scale(0.8); }
+  30% { opacity: 1; transform: scale(1); }
+}
+
+.whatsapp-cancel-button {
+  padding: 8px 18px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 9px;
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.whatsapp-cancel-button:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-primary);
+}
+
+.whatsapp-status-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.whatsapp-status-icon.success {
+  background: rgba(37, 211, 102, 0.1);
+  color: #25D366;
+}
+
+.whatsapp-status-icon.warning {
+  background: rgba(245, 158, 11, 0.1);
+  color: #F59E0B;
+}
+
+.whatsapp-connected h3,
+.whatsapp-disconnected h3,
+.whatsapp-qr-section h3 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: 1.2rem;
+}
+
+.whatsapp-connected p,
+.whatsapp-disconnected p,
+.whatsapp-qr-section p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  margin-bottom: 20px;
+}
+
+.whatsapp-qr-section p {
+  margin-bottom: 8px;
+  text-align: left;
+}
+
+.qr-container {
+  margin-top: 20px;
+  background: white;
+  padding: 16px;
+  border-radius: 12px;
+  display: inline-block;
+}
+
+.qr-container img {
+  display: block;
+  width: 268px;
+  height: 268px;
+}
+
+.sw-btn-danger {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.sw-btn-danger:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.sw-btn-secondary {
+  background: rgba(37, 211, 102, 0.12);
+  color: #25d366;
+  border: 1px solid rgba(37, 211, 102, 0.35);
+  margin: 0 8px 8px 0;
+}
+
+.whatsapp-pairing-code {
+  margin: 24px auto 10px;
+  padding: 16px 20px;
+  max-width: 260px;
+  border-radius: 12px;
+  background: var(--bg-secondary, #111827);
+  color: #25d366;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  font-family: monospace;
+}
+
+.whatsapp-pairing-code-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.whatsapp-copy-code {
+  min-width: 150px;
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid rgba(37, 211, 102, 0.4);
+  border-radius: 9px;
+  background: rgba(37, 211, 102, 0.12);
+  color: #25d366;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.whatsapp-copy-hint {
+  margin-bottom: 8px;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.whatsapp-copy-code:hover {
+  background: rgba(37, 211, 102, 0.2);
+}
+
+/* ── Pantalla de elección: dos botones (QR / Código) ───────────── */
+.whatsapp-method-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.whatsapp-method-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 14px;
+  background: var(--bg-secondary, #111827);
+  color: var(--text-primary, #e2e8f0);
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+}
+
+.whatsapp-method-card:hover:not(:disabled) {
+  border-color: #25d366;
+  background: rgba(37, 211, 102, 0.08);
+  transform: translateY(-2px);
+}
+
+.whatsapp-method-card:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.whatsapp-method-card strong {
+  font-size: 0.95rem;
+}
+
+.whatsapp-method-card small {
+  color: #94a3b8;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.whatsapp-method-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(37, 211, 102, 0.14);
+  color: #25d366;
+}
+
+.whatsapp-method-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* ── Contador regresivo de renovación ─────────────────────────── */
+.whatsapp-countdown {
+  margin: 12px auto;
+  padding: 7px 14px;
+  width: fit-content;
+  border-radius: 999px;
+  background: rgba(37, 211, 102, 0.12);
+  border: 1px solid rgba(37, 211, 102, 0.35);
+  color: #25d366;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.whatsapp-countdown strong {
+  font-weight: 800;
+}
+
+/* ── Fila de acciones de cada pantalla ────────────────────────── */
+.whatsapp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 14px;
+}

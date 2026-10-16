@@ -1,0 +1,900 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import adminApi from "../api.js";
+import WhatsAppManager from "./WhatsAppManager.jsx";
+import "./AdminPanel.css";
+
+function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("dashboard");
+  const [dashboardSummary, setDashboardSummary] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [supportTickets, setSupportTickets] = useState([]);
+  const [selectedSupportTicketId, setSelectedSupportTicketId] = useState(null);
+  const [supportConversation, setSupportConversation] = useState(null);
+  const [supportReply, setSupportReply] = useState("");
+  const [supportSending, setSupportSending] = useState(false);
+  const [supportStatusFilter, setSupportStatusFilter] = useState("open");
+  const [supportSearch, setSupportSearch] = useState("");
+  const [supportNotice, setSupportNotice] = useState(null);
+  const supportSnapshotRef = useRef(null);
+  const [tabLoading, setTabLoading] = useState(false);
+  const [tabError, setTabError] = useState("");
+  const [health, setHealth] = useState(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordLoading, setPasswordLoading] = useState(false);
+
+  const adminRequest = useCallback(
+    (config = {}) => ({
+      ...config,
+      headers: {
+        ...config.headers,
+        Authorization: localStorage.getItem("sw_admin_token"),
+      },
+    }),
+    [],
+  );
+
+  const refreshSupportTickets = useCallback(async () => {
+    try {
+      const { data } = await apiClient.get(
+        "/admin/support/tickets",
+        adminRequest(),
+      );
+      const previous = supportSnapshotRef.current;
+      const next = new Map();
+      let notificationTicket = null;
+      for (const ticket of data.tickets) {
+        const ticketId = String(ticket.id);
+        const unreadCount = Number(ticket.unread_count || 0);
+        next.set(ticketId, unreadCount);
+        if (
+          previous &&
+          unreadCount > 0 &&
+          (previous.get(ticketId) ?? 0) < unreadCount
+        ) {
+          notificationTicket = ticket;
+        }
+      }
+      supportSnapshotRef.current = next;
+      setSupportTickets(data.tickets);
+      if (notificationTicket) {
+        const notice = {
+          ticketId: notificationTicket.id,
+          phone: notificationTicket.user_phone,
+          message: notificationTicket.last_message,
+        };
+        setSupportNotice(notice);
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification("Nuevo mensaje de soporte", {
+              body: `${notice.phone} envió un mensaje nuevo.`,
+              tag: `support-${notice.ticketId}`,
+            });
+          } catch (notificationError) {
+            console.warn("No se pudo mostrar el aviso de escritorio:", notificationError);
+          }
+        }
+      }
+      return data.tickets;
+    } catch (err) {
+      console.error("No se pudieron actualizar las solicitudes de soporte:", err);
+      if (activeTab === "support") {
+        setTabError(
+          err.response?.data?.message
+            || "No se pudo actualizar la bandeja de soporte.",
+        );
+      }
+      return null;
+    }
+  }, [activeTab, adminRequest, apiClient]);
+
+  const loadAdminTab = useCallback(async (tab = activeTab) => {
+    setTabLoading(true);
+    setTabError("");
+    try {
+      if (tab === "dashboard") {
+        const { data } = await apiClient.get(
+          "/admin/dashboard-summary",
+          adminRequest(),
+        );
+        setDashboardSummary(data);
+      } else if (tab === "users") {
+        const { data } = await apiClient.get("/admin/users", adminRequest());
+        setUsers(data.users);
+      } else if (tab === "support") {
+        const tickets = await refreshSupportTickets();
+        if (
+          selectedSupportTicketId &&
+          tickets?.some((ticket) => String(ticket.id) === String(selectedSupportTicketId))
+        ) {
+          const { data: conversationData } = await apiClient.get(
+            `/admin/support/tickets/${selectedSupportTicketId}/messages`,
+            adminRequest(),
+          );
+          setSupportConversation(conversationData);
+        } else if (tickets?.length === 0) {
+          setSelectedSupportTicketId(null);
+          setSupportConversation(null);
+        }
+      } else if (tab === "settings") {
+        const { data } = await apiClient.get("/health");
+        setHealth(data);
+      }
+    } catch (err) {
+      console.error(`No se pudo cargar la pestaña ${tab}:`, err);
+      if (tab === "settings" && err.response?.data?.services) {
+        setHealth(err.response.data);
+        return;
+      }
+      setTabError(
+        err.response?.data?.message
+          || "No se pudo cargar la información. Intenta de nuevo.",
+      );
+    } finally {
+      setTabLoading(false);
+    }
+  }, [activeTab, adminRequest, apiClient, refreshSupportTickets, selectedSupportTicketId]);
+
+  useEffect(() => {
+    if (!isLoggedIn || !isOpen) return undefined;
+    const interval = window.setInterval(() => refreshSupportTickets(), 15000);
+    return () => window.clearInterval(interval);
+  }, [isLoggedIn, isOpen, refreshSupportTickets]);
+
+  if (!isOpen) return null;
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await apiClient.post("/admin/login", { username, password });
+      if (res.data.success) {
+        localStorage.setItem("sw_admin_token", res.data.token);
+        setIsLoggedIn(true);
+        await loadAdminTab("dashboard");
+        supportSnapshotRef.current = null;
+        await refreshSupportTickets();
+      }
+    } catch (err) {
+      setError(
+        err.response?.data?.error
+          || "No se pudo conectar con el backend. Revisa que esté activo y que permita este origen en CORS.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    localStorage.removeItem("sw_admin_token");
+    setUsername("");
+    setPassword("");
+    setActiveTab("dashboard");
+  };
+
+  const handleUserStatusChange = async (user) => {
+    const status = user.account_status === "blocked" ? "active" : "blocked";
+    try {
+      await apiClient.patch(
+        `/admin/users/${user.id}/status`,
+        { status },
+        adminRequest(),
+      );
+      setUsers((current) =>
+        current.map((item) =>
+          item.id === user.id ? { ...item, account_status: status } : item,
+        ),
+      );
+    } catch (err) {
+      console.error("No se pudo actualizar el usuario:", err);
+      setTabError(
+        err.response?.data?.message || "No se pudo actualizar el usuario.",
+      );
+    }
+  };
+
+  const handlePasswordChange = async (event) => {
+    event.preventDefault();
+    setPasswordError("");
+    setPasswordMessage("");
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Las contraseñas nuevas no coinciden.");
+      return;
+    }
+    setPasswordLoading(true);
+    try {
+      await apiClient.put(
+        "/admin/password",
+        { currentPassword, newPassword },
+        adminRequest(),
+      );
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordMessage("La contraseña se actualizó correctamente.");
+    } catch (err) {
+      console.error("No se pudo cambiar la contraseña:", err);
+      setPasswordError(
+        err.response?.data?.message || "No se pudo cambiar la contraseña.",
+      );
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
+  const openSupportTicket = async (ticketId) => {
+    setSelectedSupportTicketId(ticketId);
+    setTabError("");
+    try {
+      const { data } = await apiClient.get(
+        `/admin/support/tickets/${ticketId}/messages`,
+        adminRequest(),
+      );
+      setSupportConversation(data);
+    } catch (err) {
+      console.error("No se pudo abrir la conversación de soporte:", err);
+      setTabError(
+        err.response?.data?.message || "No se pudo abrir la conversación.",
+      );
+    }
+  };
+
+  const handleSupportReply = async (event) => {
+    event.preventDefault();
+    const text = supportReply.trim();
+    if (!text || !selectedSupportTicketId || supportSending) return;
+    setSupportSending(true);
+    setTabError("");
+    try {
+      await apiClient.post(
+        `/admin/support/tickets/${selectedSupportTicketId}/messages`,
+        { message: text },
+        adminRequest(),
+      );
+      setSupportReply("");
+      await loadAdminTab("support");
+    } catch (err) {
+      console.error("No se pudo responder al ticket de soporte:", err);
+      setTabError(
+        err.response?.data?.message || "No se pudo enviar la respuesta.",
+      );
+    } finally {
+      setSupportSending(false);
+    }
+  };
+
+  const updateSupportTicketStatus = async () => {
+    if (!supportConversation?.ticket) return;
+    const status =
+      supportConversation.ticket.status === "open" ? "closed" : "open";
+    try {
+      await apiClient.patch(
+        `/admin/support/tickets/${supportConversation.ticket.id}/status`,
+        { status },
+        adminRequest(),
+      );
+      await loadAdminTab("support");
+    } catch (err) {
+      console.error("No se pudo actualizar el ticket de soporte:", err);
+      setTabError(
+        err.response?.data?.message || "No se pudo actualizar la conversación.",
+      );
+    }
+  };
+
+  const selectAdminTab = (tab) => {
+    setActiveTab(tab);
+    void loadAdminTab(tab);
+  };
+
+  const requestDesktopNotifications = async () => {
+    if (!("Notification" in window)) {
+      setTabError("Este navegador no admite avisos de escritorio.");
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission === "granted") {
+        setSupportNotice({
+          message: "Los avisos de escritorio están activados.",
+          phone: "",
+          ticketId: null,
+        });
+      }
+    } catch (notificationError) {
+      console.error("No se pudo activar los avisos de escritorio:", notificationError);
+      setTabError("No se pudieron activar los avisos de escritorio.");
+    }
+  };
+
+  const filteredSupportTickets = supportTickets.filter((ticket) => {
+    const matchesStatus =
+      supportStatusFilter === "all" || ticket.status === supportStatusFilter;
+    const matchesSearch = ticket.user_phone
+      .toLowerCase()
+      .includes(supportSearch.trim().toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
+
+  const unreadSupportCount = supportTickets.reduce(
+    (total, ticket) => total + Number(ticket.unread_count || 0),
+    0,
+  );
+
+  return (
+    <div className="sw-admin-overlay" onClick={onClose}>
+      <div className="sw-admin-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="sw-admin-header">
+          <div className="sw-admin-header-brand">
+            <span className="sw-admin-header-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </span>
+            <span>
+              <small>SWITCHEAR</small>
+              <h2>Administración</h2>
+            </span>
+          </div>
+          {onClose && (
+            <button className="sw-admin-close" onClick={onClose} aria-label="Cerrar panel">×</button>
+          )}
+        </div>
+
+        <div className="sw-admin-body">
+          {!isLoggedIn ? (
+            <div className="sw-admin-login">
+              <div className="sw-admin-brand">
+                <span className="sw-admin-brand-kicker">TU ESPACIO DE ADMINISTRACIÓN</span>
+                <h1>Conecta todo.<br /><span>Controla más.</span></h1>
+                <p>Un solo lugar para gestionar Switchear, tus sesiones de WhatsApp y la experiencia de tus usuarios.</p>
+                <div className="sw-admin-orbit" aria-hidden="true">
+                  <div className="sw-admin-orbit-ring sw-admin-orbit-ring-outer" />
+                  <div className="sw-admin-orbit-ring sw-admin-orbit-ring-inner" />
+                  <span className="sw-admin-orbit-node sw-admin-orbit-node-top">W</span>
+                  <span className="sw-admin-orbit-node sw-admin-orbit-node-right">✦</span>
+                  <span className="sw-admin-orbit-node sw-admin-orbit-node-bottom">↗</span>
+                  <span className="sw-admin-orbit-center">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" />
+                    </svg>
+                  </span>
+                </div>
+                <div className="sw-admin-brand-footer">
+                  <span className="sw-admin-status-dot" />
+                  <span>UN SOLO PANEL <i /> TODO CONECTADO</span>
+                </div>
+              </div>
+              <form onSubmit={handleLogin} className="sw-admin-form">
+                <div className="sw-admin-form-heading">
+                  <span>ACCESO SEGURO</span>
+                  <h3>Qué bueno<br />tenerte de vuelta.</h3>
+                  <p>Ingresa tus datos para continuar.</p>
+                </div>
+                {error && <div className="sw-admin-error">{error}</div>}
+                <div className="admin-form-group">
+                  <label htmlFor="admin-username">Usuario</label>
+                  <input
+                    id="admin-username"
+                    type="text"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="admin"
+                    required
+                  />
+                </div>
+                <div className="admin-form-group">
+                  <label htmlFor="admin-password">Contraseña</label>
+                  <input
+                    id="admin-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••"
+                    required
+                  />
+                </div>
+                <button type="submit" className="sw-btn sw-btn-primary" disabled={loading}>
+                  {loading ? "Verificando acceso..." : "Entrar al panel"}
+                  {!loading && <span aria-hidden="true">→</span>}
+                </button>
+                <p className="sw-admin-form-note"><span aria-hidden="true">⌑</span> Tus credenciales se mantienen protegidas</p>
+              </form>
+            </div>
+          ) : (
+            <div className="sw-admin-dashboard">
+              <div className="sw-admin-sidebar">
+                <div className="admin-brand-mini">
+                  <span className="admin-brand-icon">S</span>
+                  <span className="admin-brand-text">SWITCHEAR</span>
+                </div>
+                <div className="admin-profile">
+                  <div className="admin-avatar">A</div>
+                  <div className="admin-info">
+                    <span className="admin-name">Admin</span>
+                    <span className="admin-role">Super Administrador</span>
+                  </div>
+                </div>
+                <nav className="admin-nav">
+                  <button className={`admin-nav-item ${activeTab === 'dashboard' ? 'active' : ''}`} onClick={() => selectAdminTab("dashboard")}>
+                    <span aria-hidden="true">▣</span>
+                    Dashboard
+                  </button>
+                  <button className={`admin-nav-item ${activeTab === 'whatsapp' ? 'active' : ''}`} onClick={() => selectAdminTab("whatsapp")}>
+                    <span aria-hidden="true">◍</span>
+                    WhatsApp Bot
+                  </button>
+                  <button className={`admin-nav-item ${activeTab === 'users' ? 'active' : ''}`} onClick={() => selectAdminTab("users")}>
+                    <span aria-hidden="true">◎</span>
+                    Usuarios
+                  </button>
+                  <button className={`admin-nav-item ${activeTab === 'support' ? 'active' : ''}`} onClick={() => selectAdminTab("support")}>
+                    <span aria-hidden="true">✉</span>
+                    Soporte
+                    {unreadSupportCount > 0 && (
+                      <span className="support-nav-count">
+                        {unreadSupportCount}
+                      </span>
+                    )}
+                  </button>
+                  <button className={`admin-nav-item ${activeTab === 'settings' ? 'active' : ''}`} onClick={() => selectAdminTab("settings")}>
+                    <span aria-hidden="true">⚙</span>
+                    Configuración
+                  </button>
+                </nav>
+                <button className="admin-logout-btn" onClick={handleLogout}>
+                  <span aria-hidden="true">⏻</span>
+                  Cerrar Sesión
+                </button>
+              </div>
+              <div className="sw-admin-content">
+                {supportNotice && (
+                  <button
+                    type="button"
+                    className="admin-support-notice"
+                    onClick={() => {
+                      if (supportNotice.ticketId) {
+                        setSelectedSupportTicketId(supportNotice.ticketId);
+                        void openSupportTicket(supportNotice.ticketId);
+                        setActiveTab("support");
+                      }
+                      setSupportNotice(null);
+                    }}
+                  >
+                    <span>
+                      <strong>{supportNotice.phone ? "Nuevo mensaje de soporte" : "Avisos activados"}</strong>
+                      {supportNotice.phone && <small>{supportNotice.phone}: {supportNotice.message}</small>}
+                    </span>
+                    <span aria-label="Cerrar aviso">×</span>
+                  </button>
+                )}
+                {activeTab === "dashboard" && (
+                  <div className="admin-tab-content">
+                    <header className="dashboard-header">
+                      <h3>Resumen del Sistema</h3>
+                      <button
+                        type="button"
+                        className="admin-refresh-btn"
+                        onClick={() => loadAdminTab("dashboard")}
+                        disabled={tabLoading}
+                      >
+                        {tabLoading ? "Actualizando..." : "Actualizar"}
+                      </button>
+                    </header>
+                    {tabError && <p className="admin-feedback error">{tabError}</p>}
+                    <div className="stats-grid">
+                      <article className="stat-card">
+                        <div className="stat-head">
+                          <span className="stat-label">Usuarios Activos</span>
+                          <span className="stat-trend">
+                            {dashboardSummary?.users.total ?? "—"} en total
+                          </span>
+                        </div>
+                        <span className="stat-value">
+                          {dashboardSummary?.users.active ?? "—"}
+                        </span>
+                        <small className="stat-meta">cuentas activas</small>
+                      </article>
+                      <article className="stat-card">
+                        <div className="stat-head">
+                          <span className="stat-label">Mensajes Enviados</span>
+                          <span className="stat-trend">acumulados</span>
+                        </div>
+                        <span className="stat-value">
+                          {dashboardSummary
+                            ? Number(dashboardSummary.messages.total).toLocaleString("es-CO")
+                            : "—"}
+                        </span>
+                        <small className="stat-meta">mensajes registrados</small>
+                      </article>
+                      <article className="stat-card server-card">
+                        <div className="stat-head">
+                          <span className="stat-label">Estado del Servidor</span>
+                          <span className="status-pill">
+                            <span className="status-dot" />
+                            {dashboardSummary ? "En línea" : "Consultando"}
+                          </span>
+                        </div>
+                        <span className="stat-value server-value">
+                          {dashboardSummary
+                            ? `${Math.floor(dashboardSummary.server.uptime / 3600)} h`
+                            : "—"}
+                        </span>
+                        <small className="stat-meta">tiempo activo del proceso</small>
+                      </article>
+                    </div>
+                  </div>
+                )}
+                {activeTab === "whatsapp" && (
+                  <div className="admin-tab-content whatsapp-wrapper">
+                    <WhatsAppManager
+                      isOpen={true}
+                      onClose={() => {}}
+                      inline={true}
+                      adminToken={localStorage.getItem("sw_admin_token")}
+                      apiClient={apiClient}
+                    />
+                  </div>
+                )}
+                {activeTab === "users" && (
+                  <div className="admin-tab-content">
+                    <header className="dashboard-header">
+                      <div>
+                        <h3>Gestión de Usuarios</h3>
+                        <p className="section-description">
+                          {users.length} cuentas registradas
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="admin-refresh-btn"
+                        onClick={() => loadAdminTab("users")}
+                        disabled={tabLoading}
+                      >
+                        {tabLoading ? "Actualizando..." : "Actualizar"}
+                      </button>
+                    </header>
+                    {tabError && <p className="admin-feedback error">{tabError}</p>}
+                    {tabLoading && users.length === 0 ? (
+                      <p className="admin-empty-state">Cargando usuarios…</p>
+                    ) : !tabError && users.length === 0 ? (
+                      <p className="admin-empty-state">No hay usuarios registrados.</p>
+                    ) : users.length > 0 ? (
+                      <div className="admin-table-wrap">
+                        <table className="admin-users-table">
+                          <thead>
+                            <tr>
+                              <th>Usuario</th>
+                              <th>Teléfono</th>
+                              <th>Estado</th>
+                              <th>Registro</th>
+                              <th>Última actividad</th>
+                              <th>Acción</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {users.map((user) => (
+                              <tr key={user.id}>
+                                <td>{user.name || "Sin nombre"}</td>
+                                <td>{user.phone}</td>
+                                <td>
+                                  <span className={`user-status ${user.account_status}`}>
+                                    {user.account_status === "active"
+                                      ? "Activo"
+                                      : user.account_status === "blocked"
+                                        ? "Bloqueado"
+                                        : "Pendiente"}
+                                  </span>
+                                </td>
+                                <td>
+                                  {user.created_at
+                                    ? new Date(user.created_at).toLocaleDateString("es-CO")
+                                    : "—"}
+                                </td>
+                                <td>
+                                  {user.last_seen
+                                    ? new Date(user.last_seen).toLocaleString("es-CO")
+                                    : "—"}
+                                </td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className={`user-action-btn ${user.account_status === "active" ? "block" : "activate"}`}
+                                    onClick={() => handleUserStatusChange(user)}
+                                  >
+                                    {user.account_status === "active" ? "Bloquear" : "Activar"}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+                {activeTab === "support" && (
+                  <div className="admin-tab-content">
+                    <header className="dashboard-header">
+                      <div>
+                        <h3>Soporte</h3>
+                        <p className="section-description">
+                          {supportTickets.filter((ticket) => ticket.status === "open").length} abiertas · {unreadSupportCount} mensajes sin leer
+                        </p>
+                      </div>
+                      <div className="admin-support-header-actions">
+                        {"Notification" in window && Notification.permission !== "granted" && (
+                          <button
+                            type="button"
+                            className="admin-refresh-btn"
+                            onClick={requestDesktopNotifications}
+                          >
+                            Activar avisos
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="admin-refresh-btn"
+                          onClick={() => loadAdminTab("support")}
+                          disabled={tabLoading}
+                        >
+                          {tabLoading ? "Actualizando..." : "Actualizar"}
+                        </button>
+                      </div>
+                    </header>
+                    {tabError && <p className="admin-feedback error">{tabError}</p>}
+                    <div className="admin-support-layout">
+                      <aside className="admin-support-list">
+                        <div className="admin-support-filters">
+                          <input
+                            type="search"
+                            value={supportSearch}
+                            onChange={(event) => setSupportSearch(event.target.value)}
+                            placeholder="Buscar teléfono…"
+                            aria-label="Buscar por teléfono"
+                          />
+                          <select
+                            value={supportStatusFilter}
+                            onChange={(event) => setSupportStatusFilter(event.target.value)}
+                            aria-label="Filtrar solicitudes por estado"
+                          >
+                            <option value="open">Abiertas</option>
+                            <option value="closed">Cerradas</option>
+                            <option value="all">Todas</option>
+                          </select>
+                        </div>
+                        {filteredSupportTickets.map((ticket) => (
+                          <button
+                            type="button"
+                            className={`admin-support-ticket ${selectedSupportTicketId === ticket.id ? "selected" : ""}`}
+                            key={ticket.id}
+                            onClick={() => openSupportTicket(ticket.id)}
+                          >
+                            <span className="admin-support-ticket-head">
+                              <strong>{ticket.user_phone}</strong>
+                              <span className={`support-ticket-status ${ticket.status}`}>
+                                {ticket.status === "open" ? "Abierto" : "Cerrado"}
+                              </span>
+                            </span>
+                            {Number(ticket.unread_count) > 0 && (
+                              <span className="support-ticket-unread">
+                                {ticket.unread_count} sin leer
+                              </span>
+                            )}
+                            <span className="admin-support-ticket-preview">
+                              {ticket.last_sender === "admin" ? "Tú: " : ""}
+                              {ticket.last_message || "Conversación sin mensajes"}
+                            </span>
+                            <small>
+                              #{ticket.id} · {new Date(ticket.updated_at).toLocaleString("es-CO")}
+                            </small>
+                          </button>
+                        ))}
+                        {filteredSupportTickets.length === 0 && !tabLoading && (
+                          <p className="admin-empty-state">
+                            {supportTickets.length === 0
+                              ? "No hay solicitudes de soporte todavía."
+                              : "No hay solicitudes que coincidan con el filtro."}
+                          </p>
+                        )}
+                      </aside>
+                      <section className="admin-support-thread">
+                        {supportConversation?.ticket ? (
+                          <>
+                            <div className="admin-support-thread-header">
+                              <div>
+                                <strong>{supportConversation.ticket.user_phone}</strong>
+                                <span>
+                                  Solicitud #{supportConversation.ticket.id} ·{" "}
+                                  {supportConversation.ticket.status === "open" ? "Abierta" : "Cerrada"}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className="admin-refresh-btn"
+                                onClick={updateSupportTicketStatus}
+                              >
+                                {supportConversation.ticket.status === "open" ? "Cerrar solicitud" : "Reabrir"}
+                              </button>
+                            </div>
+                            <div className="admin-support-messages">
+                              {supportConversation.messages.map((item) => (
+                                <article
+                                  className={`admin-support-message ${item.sender}`}
+                                  key={item.id}
+                                >
+                                  <small>{item.sender === "admin" ? "Soporte" : "Usuario"}</small>
+                                  <p>{item.body}</p>
+                                  <time>{new Date(item.created_at).toLocaleString("es-CO")}</time>
+                                </article>
+                              ))}
+                            </div>
+                            {supportConversation.ticket.status === "open" ? (
+                              <form className="admin-support-reply" onSubmit={handleSupportReply}>
+                                <textarea
+                                  rows="3"
+                                  maxLength={2000}
+                                  value={supportReply}
+                                  onChange={(event) => setSupportReply(event.target.value)}
+                                  placeholder="Escribe una respuesta para el usuario…"
+                                  required
+                                />
+                                <button type="submit" className="admin-refresh-btn" disabled={supportSending}>
+                                  {supportSending ? "Enviando…" : "Responder"}
+                                </button>
+                              </form>
+                            ) : (
+                              <p className="admin-empty-state">
+                                Esta solicitud está cerrada. Puedes reabrirla para responder.
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="admin-empty-state">
+                            {supportTickets.length === 0
+                              ? "Las solicitudes de usuarios bloqueados aparecerán aquí."
+                              : "Selecciona una conversación para responder."}
+                          </p>
+                        )}
+                      </section>
+                    </div>
+                  </div>
+                )}
+                {activeTab === "settings" && (
+                  <div className="admin-tab-content">
+                    <header className="dashboard-header">
+                      <div>
+                        <h3>Configuración del Sistema</h3>
+                        <p className="section-description">
+                          Estado en tiempo real y seguridad de la cuenta administrativa.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="admin-refresh-btn"
+                        onClick={() => loadAdminTab("settings")}
+                        disabled={tabLoading}
+                      >
+                        {tabLoading ? "Actualizando..." : "Actualizar estado"}
+                      </button>
+                    </header>
+                    {tabError && <p className="admin-feedback error">{tabError}</p>}
+                    <section className="system-health-card">
+                      <h4>Estado de servicios</h4>
+                      {health ? (
+                        <div className="health-grid">
+                          <div>
+                            <span>API</span>
+                            <strong className={health.status === "ok" ? "health-ok" : "health-warning"}>
+                              {health.status === "ok" ? "Operativa" : "Degradada"}
+                            </strong>
+                          </div>
+                          <div>
+                            <span>Base de datos</span>
+                            <strong className={health.services?.database?.status === "ok" ? "health-ok" : "health-warning"}>
+                              {health.services?.database?.status === "ok" ? "Conectada" : "No disponible"}
+                            </strong>
+                          </div>
+                          <div>
+                            <span>WhatsApp central</span>
+                            <strong className={health.services?.whatsapp?.connection === "connected" ? "health-ok" : "health-warning"}>
+                              {health.services?.whatsapp?.connection || "Desconocido"}
+                            </strong>
+                          </div>
+                          <div>
+                            <span>Notificaciones push</span>
+                            <strong>
+                              {health.services?.pushNotifications?.status === "configured"
+                                ? "Configuradas"
+                                : "No configuradas"}
+                            </strong>
+                          </div>
+                          <div>
+                            <span>Tiempo activo</span>
+                            <strong>
+                              {health.uptime == null
+                                ? "—"
+                                : `${Math.floor(health.uptime / 3600)} h ${Math.floor((health.uptime % 3600) / 60)} min`}
+                            </strong>
+                          </div>
+                          <div>
+                            <span>Última consulta</span>
+                            <strong>
+                              {health.timestamp
+                                ? new Date(health.timestamp).toLocaleTimeString("es-CO")
+                                : "—"}
+                            </strong>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="admin-empty-state">
+                          {tabLoading ? "Consultando servicios…" : "No hay información disponible."}
+                        </p>
+                      )}
+                    </section>
+                    <form className="admin-password-form" onSubmit={handlePasswordChange}>
+                      <h4>Cambiar contraseña administrativa</h4>
+                      <label>
+                        Contraseña actual
+                        <input
+                          type="password"
+                          autoComplete="current-password"
+                          value={currentPassword}
+                          onChange={(event) => setCurrentPassword(event.target.value)}
+                          required
+                        />
+                      </label>
+                      <label>
+                        Nueva contraseña
+                        <input
+                          type="password"
+                          autoComplete="new-password"
+                          minLength={10}
+                          maxLength={72}
+                          value={newPassword}
+                          onChange={(event) => setNewPassword(event.target.value)}
+                          required
+                        />
+                      </label>
+                      <label>
+                        Confirmar contraseña nueva
+                        <input
+                          type="password"
+                          autoComplete="new-password"
+                          minLength={10}
+                          maxLength={72}
+                          value={confirmPassword}
+                          onChange={(event) => setConfirmPassword(event.target.value)}
+                          required
+                        />
+                      </label>
+                      {passwordError && <p className="admin-feedback error">{passwordError}</p>}
+                      {passwordMessage && <p className="admin-feedback success">{passwordMessage}</p>}
+                      <button type="submit" className="admin-refresh-btn" disabled={passwordLoading}>
+                        {passwordLoading ? "Guardando…" : "Actualizar contraseña"}
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default AdminPanel;
