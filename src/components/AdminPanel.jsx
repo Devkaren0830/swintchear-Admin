@@ -30,6 +30,11 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
   const [passwordMessage, setPasswordMessage] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [passwordLoading, setPasswordLoading] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [usernameCurrentPassword, setUsernameCurrentPassword] = useState("");
+  const [usernameMessage, setUsernameMessage] = useState("");
+  const [usernameError, setUsernameError] = useState("");
+  const [usernameLoading, setUsernameLoading] = useState(false);
 
   const adminRequest = useCallback(
     (config = {}) => ({
@@ -232,6 +237,32 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
     }
   };
 
+  const handleUsernameChange = async (event) => {
+    event.preventDefault();
+    setUsernameError("");
+    setUsernameMessage("");
+    setUsernameLoading(true);
+    try {
+      const { data } = await apiClient.put(
+        "/admin/username",
+        { currentPassword: usernameCurrentPassword, newUsername },
+        adminRequest(),
+      );
+      localStorage.setItem("sw_admin_token", data.token);
+      setUsername(data.username);
+      setNewUsername("");
+      setUsernameCurrentPassword("");
+      setUsernameMessage("El usuario se actualizó correctamente.");
+    } catch (err) {
+      console.error("No se pudo cambiar el usuario:", err);
+      setUsernameError(
+        err.response?.data?.message || "No se pudo cambiar el usuario.",
+      );
+    } finally {
+      setUsernameLoading(false);
+    }
+  };
+
   const openSupportTicket = async (ticketId) => {
     setSelectedSupportTicketId(ticketId);
     setTabError("");
@@ -421,9 +452,9 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                   <span className="admin-brand-text">SWITCHEAR</span>
                 </div>
                 <div className="admin-profile">
-                  <div className="admin-avatar">A</div>
+                  <div className="admin-avatar">{username.charAt(0).toUpperCase() || "A"}</div>
                   <div className="admin-info">
-                    <span className="admin-name">Admin</span>
+                    <span className="admin-name">{username || "Admin"}</span>
                     <span className="admin-role">Super Administrador</span>
                   </div>
                 </div>
@@ -844,6 +875,36 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                         </p>
                       )}
                     </section>
+                    <form className="admin-password-form" onSubmit={handleUsernameChange}>
+                      <h4>Cambiar usuario administrativo</h4>
+                      <label>
+                        Nuevo usuario
+                        <input
+                          type="text"
+                          autoComplete="username"
+                          minLength={1}
+                          maxLength={50}
+                          value={newUsername}
+                          onChange={(event) => setNewUsername(event.target.value)}
+                          required
+                        />
+                      </label>
+                      <label>
+                        Contraseña actual
+                        <input
+                          type="password"
+                          autoComplete="current-password"
+                          value={usernameCurrentPassword}
+                          onChange={(event) => setUsernameCurrentPassword(event.target.value)}
+                          required
+                        />
+                      </label>
+                      {usernameError && <p className="admin-feedback error">{usernameError}</p>}
+                      {usernameMessage && <p className="admin-feedback success">{usernameMessage}</p>}
+                      <button type="submit" className="admin-refresh-btn" disabled={usernameLoading}>
+                        {usernameLoading ? "Guardando…" : "Actualizar usuario"}
+                      </button>
+                    </form>
                     <form className="admin-password-form" onSubmit={handlePasswordChange}>
                       <h4>Cambiar contraseña administrativa</h4>
                       <label>
