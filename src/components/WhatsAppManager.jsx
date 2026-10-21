@@ -522,8 +522,14 @@ function WhatsAppManager({
                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
               </svg>
             </div>
-            <h3>¡WhatsApp Conectado!</h3>
-            <p>Tu cuenta está vinculada y lista para enviar mensajes.</p>
+            <div className="whatsapp-connected-copy">
+              <span className="whatsapp-connected-label">
+                <i aria-hidden="true" />
+                SESIÓN ACTIVA
+              </span>
+              <h3>WhatsApp está conectado</h3>
+              <p>La cuenta está vinculada y lista para enviar mensajes.</p>
+            </div>
             <div className="whatsapp-actions">
               <button className="sw-btn sw-btn-danger" onClick={() => handleLogout(false)}>
                 Cerrar Sesión de WhatsApp

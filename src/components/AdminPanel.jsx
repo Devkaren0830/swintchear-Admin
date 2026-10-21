@@ -1,10 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import adminApi from "../api.js";
 import WhatsAppManager from "./WhatsAppManager.jsx";
 import "./AdminPanel.css";
 
+function AdminPasswordInput(props) {
+  const [isVisible, setIsVisible] = useState(false);
+
+  return (
+    <span className="admin-password-input">
+      <input {...props} type={isVisible ? "text" : "password"} />
+      <button
+        type="button"
+        className="admin-password-toggle"
+        onClick={() => setIsVisible((visible) => !visible)}
+        aria-label={isVisible ? "Ocultar contraseña" : "Mostrar contraseña"}
+        title={isVisible ? "Ocultar contraseña" : "Mostrar contraseña"}
+      >
+        {isVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+      </button>
+    </span>
+  );
+}
+
 function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(() =>
+    Boolean(localStorage.getItem("sw_admin_token")),
+  );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -12,6 +35,11 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [dashboardSummary, setDashboardSummary] = useState(null);
   const [users, setUsers] = useState([]);
+  const [moderationAction, setModerationAction] = useState(null);
+  const [moderationReason, setModerationReason] = useState("");
+  const [moderationError, setModerationError] = useState("");
+  const [moderationNotice, setModerationNotice] = useState("");
+  const [moderationSaving, setModerationSaving] = useState(false);
   const [supportTickets, setSupportTickets] = useState([]);
   const [selectedSupportTicketId, setSelectedSupportTicketId] = useState(null);
   const [supportConversation, setSupportConversation] = useState(null);
@@ -149,6 +177,43 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
   }, [activeTab, adminRequest, apiClient, refreshSupportTickets, selectedSupportTicketId]);
 
   useEffect(() => {
+    if (!isOpen) return undefined;
+    if (!localStorage.getItem("sw_admin_token")) {
+      setCheckingSession(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setCheckingSession(true);
+    apiClient
+      .get("/admin/dashboard-summary", adminRequest())
+      .then(({ data }) => {
+        if (cancelled) return;
+        setDashboardSummary(data);
+        setUsername(localStorage.getItem("sw_admin_username") || "");
+        setIsLoggedIn(true);
+      })
+      .catch((sessionError) => {
+        if (cancelled) return;
+        console.error("No se pudo restaurar la sesión administrativa:", sessionError);
+        if ([401, 403].includes(sessionError.response?.status)) {
+          localStorage.removeItem("sw_admin_token");
+          localStorage.removeItem("sw_admin_username");
+          setError("No se pudo verificar tu acceso. Inicia sesión para continuar.");
+        } else {
+          setError("No pudimos verificar tu sesión. Intenta iniciar sesión de nuevo.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingSession(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [adminRequest, apiClient, isOpen]);
+
+  useEffect(() => {
     if (!isLoggedIn || !isOpen) return undefined;
     const interval = window.setInterval(() => refreshSupportTickets(), 15000);
     return () => window.clearInterval(interval);
@@ -164,16 +229,15 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
       const res = await apiClient.post("/admin/login", { username, password });
       if (res.data.success) {
         localStorage.setItem("sw_admin_token", res.data.token);
+        localStorage.setItem("sw_admin_username", username);
         setIsLoggedIn(true);
         await loadAdminTab("dashboard");
         supportSnapshotRef.current = null;
         await refreshSupportTickets();
       }
     } catch (err) {
-      setError(
-        err.response?.data?.error
-          || "No se pudo conectar con el backend. Revisa que esté activo y que permita este origen en CORS.",
-      );
+      console.error("No se pudo iniciar sesión en administración:", err);
+      setError("No se pudo iniciar sesión. Verifica tus datos o intenta más tarde.");
     } finally {
       setLoading(false);
     }
@@ -182,29 +246,127 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
   const handleLogout = () => {
     setIsLoggedIn(false);
     localStorage.removeItem("sw_admin_token");
+    localStorage.removeItem("sw_admin_username");
     setUsername("");
     setPassword("");
     setActiveTab("dashboard");
   };
 
   const handleUserStatusChange = async (user) => {
-    const status = user.account_status === "blocked" ? "active" : "blocked";
+    if (user.account_status === "active") {
+      setModerationAction({ type: "block", user });
+      setModerationReason("");
+      setModerationError("");
+      setModerationNotice("");
+      return;
+    }
+
     try {
       await apiClient.patch(
         `/admin/users/${user.id}/status`,
-        { status },
+        { status: "active" },
         adminRequest(),
       );
       setUsers((current) =>
         current.map((item) =>
-          item.id === user.id ? { ...item, account_status: status } : item,
+          item.id === user.id
+            ? { ...item, account_status: "active", block_reason: null }
+            : item,
         ),
       );
+      setDashboardSummary((current) =>
+        current
+          ? {
+              ...current,
+              users: {
+                ...current.users,
+                active: Number(current.users.active || 0) + 1,
+                blocked: Math.max(0, Number(current.users.blocked || 0) - 1),
+              },
+            }
+          : current,
+      );
+      setModerationNotice("La cuenta volvió a estar activa.");
     } catch (err) {
       console.error("No se pudo actualizar el usuario:", err);
-      setTabError(
-        err.response?.data?.message || "No se pudo actualizar el usuario.",
-      );
+      setTabError("No se pudo actualizar la cuenta. Intenta de nuevo.");
+    }
+  };
+
+  const handleModerationSubmit = async (event) => {
+    event.preventDefault();
+    if (!moderationAction || moderationSaving) return;
+    const reason = moderationReason.trim();
+    if (reason.length < 3 || reason.length > 500) {
+      setModerationError("Escribe un motivo de entre 3 y 500 caracteres.");
+      return;
+    }
+
+    setModerationSaving(true);
+    setModerationError("");
+    try {
+      const { user, type } = moderationAction;
+      if (type === "block") {
+        await apiClient.patch(
+          `/admin/users/${user.id}/status`,
+          { status: "blocked", reason },
+          adminRequest(),
+        );
+        setUsers((current) =>
+          current.map((item) =>
+            item.id === user.id
+              ? { ...item, account_status: "blocked", block_reason: reason }
+              : item,
+          ),
+        );
+        setDashboardSummary((current) =>
+          current
+            ? {
+                ...current,
+                users: {
+                  ...current.users,
+                  active: Math.max(0, Number(current.users.active || 0) - 1),
+                  blocked: Number(current.users.blocked || 0) + 1,
+                },
+              }
+            : current,
+        );
+        setModerationNotice("La cuenta fue bloqueada.");
+      } else {
+        await apiClient.post(
+          `/admin/users/${user.id}/reports`,
+          { reason },
+          adminRequest(),
+        );
+        setUsers((current) =>
+          current.map((item) =>
+            item.id === user.id
+              ? { ...item, report_count: Number(item.report_count || 0) + 1 }
+              : item,
+          ),
+        );
+        setDashboardSummary((current) =>
+          current
+            ? {
+                ...current,
+                reports: {
+                  accounts:
+                    Number(current.reports?.accounts || 0)
+                    + (Number(user.report_count || 0) === 0 ? 1 : 0),
+                  total: Number(current.reports?.total || 0) + 1,
+                },
+              }
+            : current,
+        );
+        setModerationNotice("El reporte fue registrado.");
+      }
+      setModerationAction(null);
+      setModerationReason("");
+    } catch (err) {
+      console.error("No se pudo completar la acción de moderación:", err);
+      setModerationError("No se pudo completar la acción. Intenta de nuevo.");
+    } finally {
+      setModerationSaving(false);
     }
   };
 
@@ -229,9 +391,7 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
       setPasswordMessage("La contraseña se actualizó correctamente.");
     } catch (err) {
       console.error("No se pudo cambiar la contraseña:", err);
-      setPasswordError(
-        err.response?.data?.message || "No se pudo cambiar la contraseña.",
-      );
+      setPasswordError("No se pudo actualizar la contraseña. Intenta de nuevo.");
     } finally {
       setPasswordLoading(false);
     }
@@ -249,15 +409,14 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
         adminRequest(),
       );
       localStorage.setItem("sw_admin_token", data.token);
+      localStorage.setItem("sw_admin_username", data.username);
       setUsername(data.username);
       setNewUsername("");
       setUsernameCurrentPassword("");
       setUsernameMessage("El usuario se actualizó correctamente.");
     } catch (err) {
       console.error("No se pudo cambiar el usuario:", err);
-      setUsernameError(
-        err.response?.data?.message || "No se pudo cambiar el usuario.",
-      );
+      setUsernameError("No se pudo actualizar el usuario. Intenta de nuevo.");
     } finally {
       setUsernameLoading(false);
     }
@@ -383,7 +542,12 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
         </div>
 
         <div className="sw-admin-body">
-          {!isLoggedIn ? (
+          {checkingSession ? (
+            <div className="sw-admin-session-check" role="status">
+              <span className="sw-spinner" aria-hidden="true" />
+              <p>Verificando sesión…</p>
+            </div>
+          ) : !isLoggedIn ? (
             <div className="sw-admin-login">
               <div className="sw-admin-brand">
                 <span className="sw-admin-brand-kicker">TU ESPACIO DE ADMINISTRACIÓN</span>
@@ -550,6 +714,33 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                         </span>
                         <small className="stat-meta">mensajes registrados</small>
                       </article>
+                      <article className="stat-card moderation-stat blocked-stat">
+                        <div className="stat-head">
+                          <span className="stat-label">Cuentas Bloqueadas</span>
+                        </div>
+                        <span className="stat-value">
+                          {dashboardSummary?.users.blocked ?? "—"}
+                        </span>
+                        <small className="stat-meta">bloqueadas por administración</small>
+                      </article>
+                      <article className="stat-card moderation-stat reported-stat">
+                        <div className="stat-head">
+                          <span className="stat-label">Cuentas con Reportes</span>
+                        </div>
+                        <span className="stat-value">
+                          {dashboardSummary?.reports.accounts ?? "—"}
+                        </span>
+                        <small className="stat-meta">usuarios reportados</small>
+                      </article>
+                      <article className="stat-card moderation-stat">
+                        <div className="stat-head">
+                          <span className="stat-label">Reportes Registrados</span>
+                        </div>
+                        <span className="stat-value">
+                          {dashboardSummary?.reports.total ?? "—"}
+                        </span>
+                        <small className="stat-meta">motivos documentados</small>
+                      </article>
                       <article className="stat-card server-card">
                         <div className="stat-head">
                           <span className="stat-label">Estado del Servidor</span>
@@ -598,6 +789,11 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                       </button>
                     </header>
                     {tabError && <p className="admin-feedback error">{tabError}</p>}
+                    {moderationNotice && (
+                      <p className="admin-feedback success" role="status">
+                        {moderationNotice}
+                      </p>
+                    )}
                     {tabLoading && users.length === 0 ? (
                       <p className="admin-empty-state">Cargando usuarios…</p>
                     ) : !tabError && users.length === 0 ? (
@@ -610,6 +806,7 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                               <th>Usuario</th>
                               <th>Teléfono</th>
                               <th>Estado</th>
+                              <th>Reportes</th>
                               <th>Registro</th>
                               <th>Última actividad</th>
                               <th>Acción</th>
@@ -628,6 +825,21 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                                         ? "Bloqueado"
                                         : "Pendiente"}
                                   </span>
+                                  {user.block_reason && user.account_status === "blocked" && (
+                                    <small className="user-block-reason">
+                                      Motivo: {user.block_reason}
+                                    </small>
+                                  )}
+                                </td>
+                                <td>
+                                  <span className={`user-report-count ${Number(user.report_count) > 0 ? "has-reports" : ""}`}>
+                                    {Number(user.report_count || 0)}
+                                  </span>
+                                  {user.latest_report_reason && (
+                                    <small className="user-block-reason">
+                                      Último reporte: {user.latest_report_reason}
+                                    </small>
+                                  )}
                                 </td>
                                 <td>
                                   {user.created_at
@@ -639,13 +851,25 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                                     ? new Date(user.last_seen).toLocaleString("es-CO")
                                     : "—"}
                                 </td>
-                                <td>
+                                <td className="admin-user-actions">
                                   <button
                                     type="button"
                                     className={`user-action-btn ${user.account_status === "active" ? "block" : "activate"}`}
                                     onClick={() => handleUserStatusChange(user)}
                                   >
-                                    {user.account_status === "active" ? "Bloquear" : "Activar"}
+                                    {user.account_status === "active" ? "Bloquear" : user.account_status === "blocked" ? "Activar" : "Aprobar"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="user-action-btn report"
+                                    onClick={() => {
+                                      setModerationAction({ type: "report", user });
+                                      setModerationReason("");
+                                      setModerationError("");
+                                      setModerationNotice("");
+                                    }}
+                                  >
+                                    Reportar
                                   </button>
                                 </td>
                               </tr>
@@ -654,6 +878,72 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                         </table>
                       </div>
                     ) : null}
+                    {moderationAction && (
+                      <div className="admin-moderation-backdrop">
+                        <form
+                          className="admin-moderation-dialog"
+                          onSubmit={handleModerationSubmit}
+                          role="dialog"
+                          aria-modal="true"
+                          aria-labelledby="admin-moderation-title"
+                        >
+                          <span className={`admin-moderation-icon ${moderationAction.type}`}>
+                            {moderationAction.type === "block" ? "!" : "⚑"}
+                          </span>
+                          <h4 id="admin-moderation-title">
+                            {moderationAction.type === "block" ? "Bloquear cuenta" : "Reportar cuenta"}
+                          </h4>
+                          <p className="admin-moderation-target">
+                            {moderationAction.user.name || "Sin nombre"} · {moderationAction.user.phone}
+                          </p>
+                          <label htmlFor="admin-moderation-reason">
+                            {moderationAction.type === "block" ? "Motivo del bloqueo" : "Motivo del reporte"}
+                          </label>
+                          <textarea
+                            id="admin-moderation-reason"
+                            value={moderationReason}
+                            onChange={(event) => setModerationReason(event.target.value)}
+                            placeholder="Describe brevemente el motivo para dejarlo registrado."
+                            minLength={3}
+                            maxLength={500}
+                            rows={4}
+                            required
+                          />
+                          <span className="admin-moderation-hint">
+                            {moderationAction.type === "block"
+                              ? "El usuario no podrá iniciar sesión mientras su cuenta esté bloqueada."
+                              : "El reporte quedará asociado a esta cuenta para su seguimiento."}
+                            <small>{moderationReason.trim().length}/500</small>
+                          </span>
+                          {moderationError && (
+                            <p className="admin-feedback error" role="alert">
+                              {moderationError}
+                            </p>
+                          )}
+                          <div className="admin-moderation-actions">
+                            <button
+                              type="button"
+                              className="admin-refresh-btn"
+                              onClick={() => setModerationAction(null)}
+                              disabled={moderationSaving}
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="submit"
+                              className={`user-action-btn ${moderationAction.type}`}
+                              disabled={moderationSaving}
+                            >
+                              {moderationSaving
+                                ? "Guardando…"
+                                : moderationAction.type === "block"
+                                  ? "Confirmar bloqueo"
+                                  : "Registrar reporte"}
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
                   </div>
                 )}
                 {activeTab === "support" && (
@@ -875,78 +1165,104 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                         </p>
                       )}
                     </section>
-                    <form className="admin-password-form" onSubmit={handleUsernameChange}>
-                      <h4>Cambiar usuario administrativo</h4>
-                      <label>
-                        Nuevo usuario
-                        <input
-                          type="text"
-                          autoComplete="username"
-                          minLength={1}
-                          maxLength={50}
-                          value={newUsername}
-                          onChange={(event) => setNewUsername(event.target.value)}
-                          required
-                        />
-                      </label>
-                      <label>
-                        Contraseña actual
-                        <input
-                          type="password"
-                          autoComplete="current-password"
-                          value={usernameCurrentPassword}
-                          onChange={(event) => setUsernameCurrentPassword(event.target.value)}
-                          required
-                        />
-                      </label>
-                      {usernameError && <p className="admin-feedback error">{usernameError}</p>}
-                      {usernameMessage && <p className="admin-feedback success">{usernameMessage}</p>}
-                      <button type="submit" className="admin-refresh-btn" disabled={usernameLoading}>
-                        {usernameLoading ? "Guardando…" : "Actualizar usuario"}
-                      </button>
-                    </form>
-                    <form className="admin-password-form" onSubmit={handlePasswordChange}>
-                      <h4>Cambiar contraseña administrativa</h4>
-                      <label>
-                        Contraseña actual
-                        <input
-                          type="password"
-                          autoComplete="current-password"
-                          value={currentPassword}
-                          onChange={(event) => setCurrentPassword(event.target.value)}
-                          required
-                        />
-                      </label>
-                      <label>
-                        Nueva contraseña
-                        <input
-                          type="password"
-                          autoComplete="new-password"
-                          minLength={10}
-                          maxLength={72}
-                          value={newPassword}
-                          onChange={(event) => setNewPassword(event.target.value)}
-                          required
-                        />
-                      </label>
-                      <label>
-                        Confirmar contraseña nueva
-                        <input
-                          type="password"
-                          autoComplete="new-password"
-                          minLength={10}
-                          maxLength={72}
-                          value={confirmPassword}
-                          onChange={(event) => setConfirmPassword(event.target.value)}
-                          required
-                        />
-                      </label>
-                      {passwordError && <p className="admin-feedback error">{passwordError}</p>}
-                      {passwordMessage && <p className="admin-feedback success">{passwordMessage}</p>}
-                      <button type="submit" className="admin-refresh-btn" disabled={passwordLoading}>
-                        {passwordLoading ? "Guardando…" : "Actualizar contraseña"}
-                      </button>
-                    </form>
+                    <section className="admin-credentials">
+                      <div className="admin-credentials-heading">
+                        <div>
+                          <h4>Acceso administrativo</h4>
+                          <p>
+                            Elige qué dato quieres actualizar. Para cada cambio
+                            confirma tu identidad con tu contraseña actual.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="admin-credentials-grid">
+                        <form className="admin-credential-card" onSubmit={handleUsernameChange}>
+                          <div className="admin-credential-heading">
+                            <span className="admin-credential-step">01</span>
+                            <div>
+                              <h5>Cambiar nombre de usuario</h5>
+                              <p>Esto no cambia tu contraseña.</p>
+                            </div>
+                          </div>
+                          <p className="admin-current-username">
+                            Usuario actual: <strong>{username || "Admin"}</strong>
+                          </p>
+                          <label>
+                            Nuevo nombre de usuario
+                            <input
+                              type="text"
+                              autoComplete="username"
+                              minLength={1}
+                              maxLength={50}
+                              value={newUsername}
+                              onChange={(event) => setNewUsername(event.target.value)}
+                              required
+                            />
+                          </label>
+                          <label>
+                            Tu contraseña actual
+                            <AdminPasswordInput
+                              autoComplete="current-password"
+                              value={usernameCurrentPassword}
+                              onChange={(event) => setUsernameCurrentPassword(event.target.value)}
+                              required
+                            />
+                            <small>La pedimos para autorizar el cambio de usuario.</small>
+                          </label>
+                          {usernameError && <p className="admin-feedback error">{usernameError}</p>}
+                          {usernameMessage && <p className="admin-feedback success">{usernameMessage}</p>}
+                          <button type="submit" className="admin-refresh-btn" disabled={usernameLoading}>
+                            {usernameLoading ? "Guardando…" : "Guardar nuevo usuario"}
+                          </button>
+                        </form>
+                        <form className="admin-credential-card" onSubmit={handlePasswordChange}>
+                          <div className="admin-credential-heading">
+                            <span className="admin-credential-step">02</span>
+                            <div>
+                              <h5>Cambiar contraseña</h5>
+                              <p>El nombre de usuario se mantiene igual.</p>
+                            </div>
+                          </div>
+                          <label>
+                            Tu contraseña actual
+                            <AdminPasswordInput
+                              autoComplete="current-password"
+                              value={currentPassword}
+                              onChange={(event) => setCurrentPassword(event.target.value)}
+                              required
+                            />
+                          </label>
+                          <label>
+                            Nueva contraseña
+                            <AdminPasswordInput
+                              autoComplete="new-password"
+                              minLength={10}
+                              maxLength={72}
+                              value={newPassword}
+                              onChange={(event) => setNewPassword(event.target.value)}
+                              required
+                            />
+                            <small>Debe tener al menos 10 caracteres.</small>
+                          </label>
+                          <label>
+                            Repite la nueva contraseña
+                            <AdminPasswordInput
+                              autoComplete="new-password"
+                              minLength={10}
+                              maxLength={72}
+                              value={confirmPassword}
+                              onChange={(event) => setConfirmPassword(event.target.value)}
+                              required
+                            />
+                          </label>
+                          {passwordError && <p className="admin-feedback error">{passwordError}</p>}
+                          {passwordMessage && <p className="admin-feedback success">{passwordMessage}</p>}
+                          <button type="submit" className="admin-refresh-btn" disabled={passwordLoading}>
+                            {passwordLoading ? "Guardando…" : "Guardar nueva contraseña"}
+                          </button>
+                        </form>
+                      </div>
+                    </section>
                   </div>
                 )}
               </div>
