@@ -564,16 +564,12 @@ function WhatsAppManager({
         {/* ── Sin método elegido: LOS DOS BOTONES ── */}
         {!activeMode &&
           !["loading", "connected", "phone_mismatch", "reconnecting"].includes(status) && (
-          <div className="whatsapp-disconnected">
-            <div className="whatsapp-status-icon warning">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                <line x1="12" y1="9" x2="12" y2="13"></line>
-                <line x1="12" y1="17" x2="12.01" y2="17"></line>
-              </svg>
+          <section className="whatsapp-method-select">
+            <div className="whatsapp-flow-heading">
+              <span className="whatsapp-flow-eyebrow">CONFIGURACIÓN DEL BOT</span>
+              <h3>Vincula tu WhatsApp</h3>
+              <p>Elige una forma segura de conectar el número que usará tu bot central.</p>
             </div>
-            <h3>Conecta tu WhatsApp</h3>
-            <p>Elige cómo quieres vincular tu número.</p>
             <div className="whatsapp-method-grid">
               <button
                 className="whatsapp-method-card"
@@ -603,10 +599,13 @@ function WhatsAppManager({
                   </svg>
                 </span>
                 <strong>Conectar con código</strong>
-                <small>Ingresa un código en WhatsApp</small>
-              </button>
-            </div>
-          </div>
+                  <small>Solicita un código usando el número del bot</small>
+                </button>
+              </div>
+              <div className="whatsapp-flow-note">
+                La conexión permanece activa mientras la sesión de WhatsApp esté vinculada.
+              </div>
+            </section>
         )}
 
         {/* ── Agotaron los reintentos ── */}
@@ -659,17 +658,30 @@ function WhatsAppManager({
             )}
 
             {status === "waiting_qr" && qrCode && (
-              <div className="whatsapp-qr-section">
-                <h3>Escanea el código QR</h3>
-                <p>
-                  Vincula el WhatsApp del mismo número de teléfono que usas en tu
-                  cuenta de Switchear.
-                </p>
-                <p>1. Abre WhatsApp en tu teléfono.</p>
-                <p>2. Toca Menú o Configuración → Dispositivos vinculados.</p>
-                <p>3. Apunta tu teléfono a esta pantalla.</p>
-                <div className="qr-container">
-                  <img src={qrCode} alt="WhatsApp QR Code" />
+              <section className="whatsapp-qr-section whatsapp-flow-card">
+                <header className="whatsapp-flow-header">
+                  <div>
+                    <span className="whatsapp-flow-eyebrow">PASO 2 DE 2 · VINCULACIÓN</span>
+                    <h3>Escanea el código QR</h3>
+                    <p>Abre WhatsApp en el teléfono que quieres conectar y sigue estos pasos.</p>
+                  </div>
+                  <span className="whatsapp-flow-status">
+                    <i aria-hidden="true" />
+                    Esperando escaneo
+                  </span>
+                </header>
+                <div className="whatsapp-qr-layout">
+                  <ol className="whatsapp-qr-steps">
+                    <li><span>1</span><div><strong>Abre WhatsApp</strong><small>En el teléfono de la cuenta del bot.</small></div></li>
+                    <li><span>2</span><div><strong>Entra a Dispositivos vinculados</strong><small>Menú en Android o Configuración en iPhone.</small></div></li>
+                    <li><span>3</span><div><strong>Vincula un dispositivo</strong><small>Apunta la cámara al código de esta pantalla.</small></div></li>
+                  </ol>
+                  <div className="whatsapp-qr-panel">
+                    <div className="qr-container">
+                      <img src={qrCode} alt="Código QR para vincular WhatsApp" />
+                    </div>
+                    <span>El código es privado y solo sirve para vincular esta sesión.</span>
+                  </div>
                 </div>
                 {!adminToken && (
                   <div className="whatsapp-countdown" aria-live="polite">
@@ -697,7 +709,7 @@ function WhatsAppManager({
                     Reiniciar
                   </button>
                 </div>
-              </div>
+              </section>
             )}
           </>
         )}
@@ -707,41 +719,69 @@ function WhatsAppManager({
           <>
             {/* Admin: ingresar teléfono para generar código */}
             {adminToken && showAdminPhoneInput && (
-              <div className="whatsapp-qr-section">
-                <h3>Conectar con código</h3>
-                <p>
-                  Ingresa el número de WhatsApp que quieres vincular como bot
-                  central (con código de país).
-                </p>
-                <div className="phone-field-wrapper" style={{ margin: "16px 0" }}>
+              <div className="whatsapp-qr-section whatsapp-code-setup">
+                <div className="whatsapp-code-setup-heading">
+                  <span className="whatsapp-code-setup-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.63 2.62a2 2 0 0 1-.45 2.11L8 9.74a16 16 0 0 0 6 6l1.29-1.29a2 2 0 0 1 2.11-.45c.84.3 1.72.51 2.62.63a2 2 0 0 1 1.98 2.29Z" />
+                    </svg>
+                  </span>
+                  <span className="whatsapp-code-setup-eyebrow">VINCULACIÓN SEGURA</span>
+                  <h3>Conecta el WhatsApp central</h3>
+                  <p>
+                    Escribe el número de la cuenta que vas a vincular. Incluye
+                    el código de país para generar tu código de conexión.
+                  </p>
+                </div>
+                <label className="whatsapp-phone-label" htmlFor="admin-whatsapp-phone">
+                  Número de WhatsApp
+                </label>
+                <div className="phone-field-wrapper whatsapp-phone-field">
                   <input
+                    id="admin-whatsapp-phone"
                     type="tel"
                     className="phone-input"
                     placeholder="+573001234567"
+                    autoComplete="tel"
+                    inputMode="tel"
                     value={adminPhone}
                     onChange={(e) => {
                       setAdminPhone(e.target.value);
                       if (error) setError("");
                     }}
-                    style={{ paddingLeft: "14px", width: "100%" }}
                   />
                 </div>
+                <small className="whatsapp-phone-hint">
+                  Ejemplo: +57 seguido de tu número de celular
+                </small>
                 <div className="whatsapp-actions">
                   <button
                     type="button"
-                    className="sw-btn sw-btn-primary"
+                    className="sw-btn whatsapp-generate-code"
                     onClick={startAdminCode}
                     disabled={busy || !adminPhone.trim()}
                   >
-                    {pairingLoading ? "Generando..." : "Generar código"}
+                    {pairingLoading ? (
+                      <>
+                        <span className="whatsapp-button-spinner" aria-hidden="true" />
+                        Generando código...
+                      </>
+                    ) : (
+                      <>
+                        Generar código
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <path d="M5 12h14m-6-6 6 6-6 6" />
+                        </svg>
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"
-                    className="sw-btn sw-btn-secondary"
+                    className="sw-btn whatsapp-change-method"
                     onClick={() => handlePickMethod("qr")}
                     disabled={busy}
                   >
-                    Cambiar a QR
+                    Usar código QR
                   </button>
                 </div>
               </div>
@@ -749,11 +789,11 @@ function WhatsAppManager({
 
             {/* Código expirado: solo queda pedir otro. */}
             {pairingExpired && (
-              <div className="whatsapp-qr-section">
-                <h3>El código expiró</h3>
+              <div className="whatsapp-qr-section whatsapp-flow-card whatsapp-pairing-expired">
+                <span className="whatsapp-flow-eyebrow">CÓDIGO VENCIDO</span>
+                <h3>Genera un código nuevo</h3>
                 <p>
-                  El código dejó de ser válido. Genera uno nuevo para continuar
-                  con la vinculación.
+                  Los códigos de vinculación son temporales. Solicita uno nuevo para continuar.
                 </p>
                 <div className="whatsapp-actions">
                   <button
@@ -780,21 +820,27 @@ function WhatsAppManager({
             )}
 
             {!pairingExpired && status === "waiting_pairing_code" && pairingCode && (
-              <div className="whatsapp-qr-section">
-                <h3>Conectar con código</h3>
-                <p>
-                  <strong>Número registrado: {registeredPhone || "cuenta activa"}</strong>
-                </p>
-                <p>
-                  En tu teléfono abre WhatsApp → Dispositivos vinculados →
-                  Vincular dispositivo → Vincular con número de teléfono.
-                </p>
+              <section className="whatsapp-qr-section whatsapp-flow-card whatsapp-pairing-flow">
+                <header className="whatsapp-flow-header">
+                  <div>
+                    <span className="whatsapp-flow-eyebrow">PASO 2 DE 2 · VINCULACIÓN</span>
+                    <h3>Ingresa el código en WhatsApp</h3>
+                    <p>En el teléfono abre Dispositivos vinculados y elige vincular con número de teléfono.</p>
+                  </div>
+                  <span className="whatsapp-flow-status">
+                    <i aria-hidden="true" />
+                    Código listo
+                  </span>
+                </header>
+                <div className="whatsapp-pairing-phone">
+                  Número que se vinculará <strong>{registeredPhone || adminPhone || "Cuenta central"}</strong>
+                </div>
                 <div className="whatsapp-pairing-code-row">
                   <div className="whatsapp-pairing-code" aria-label="Código de vinculación">
                     {pairingCode}
                   </div>
                   <span className="whatsapp-copy-hint">
-                    Copia este código para pegarlo en WhatsApp
+                    Copia el código y escríbelo en la pantalla de WhatsApp
                   </span>
                   <button
                     type="button"
@@ -804,11 +850,9 @@ function WhatsAppManager({
                     {codeCopied ? "¡Copiado!" : "Copiar código"}
                   </button>
                 </div>
-                <div className="whatsapp-countdown" aria-live="polite">
-                  El código dura aproximadamente 2 minutos. No se renueva solo:
-                  si vence, genera otro.
+                <div className="whatsapp-flow-note" aria-live="polite">
+                  El código vence en aproximadamente 2 minutos. Si expira, genera uno nuevo.
                 </div>
-                <p>No cierres esta pantalla hasta completar la vinculación.</p>
                 <div className="whatsapp-actions">
                   <button className="sw-btn sw-btn-secondary" onClick={handleNewCode} disabled={busy || status === "reconnecting"}>
                     {pairingLoading ? "Generando..." : "Generar otro código"}
@@ -824,7 +868,7 @@ function WhatsAppManager({
                     Reiniciar
                   </button>
                 </div>
-              </div>
+              </section>
             )}
           </>
         )}
@@ -838,7 +882,7 @@ function WhatsAppManager({
           ) &&
           status !== "connecting" && (
             status === "disconnected" ? (
-              <div className="whatsapp-disconnected">
+              <div className="whatsapp-disconnected whatsapp-retry-card">
                 <div className="whatsapp-status-icon warning">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
@@ -846,22 +890,23 @@ function WhatsAppManager({
                     <line x1="12" y1="17" x2="12.01" y2="17"></line>
                   </svg>
                 </div>
-                <h3>WhatsApp desconectado</h3>
-                <p>Inicia la conexión para generar un QR nuevo.</p>
+                <span className="whatsapp-flow-eyebrow">SESIÓN SIN VINCULAR</span>
+                <h3>Vuelve a conectar el bot</h3>
+                <p>La sesión no está activa en este momento. Genera un QR nuevo o elige el método de código para vincularla.</p>
                 <div className="whatsapp-actions">
                   <button
                     className="sw-btn sw-btn-primary"
                     onClick={() => handlePickMethod("qr")}
                     disabled={busy}
                   >
-                    {connectLoading ? "Conectando..." : "Conectar con QR"}
+                    {connectLoading ? "Preparando..." : "Generar un QR nuevo"}
                   </button>
                   <button
                     className="sw-btn sw-btn-secondary"
-                    onClick={() => handlePickMethod(null)}
+                    onClick={() => handlePickMethod("code")}
                     disabled={busy}
                   >
-                    Cambiar método
+                    Usar código
                   </button>
                 </div>
               </div>

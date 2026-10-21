@@ -759,17 +759,19 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
                     </div>
                   </div>
                 )}
-                {activeTab === "whatsapp" && (
-                  <div className="admin-tab-content whatsapp-wrapper">
-                    <WhatsAppManager
-                      isOpen={true}
-                      onClose={() => {}}
-                      inline={true}
-                      adminToken={localStorage.getItem("sw_admin_token")}
-                      apiClient={apiClient}
-                    />
-                  </div>
-                )}
+                <div
+                  className="admin-tab-content whatsapp-wrapper"
+                  hidden={activeTab !== "whatsapp"}
+                  aria-hidden={activeTab !== "whatsapp"}
+                >
+                  <WhatsAppManager
+                    isOpen={true}
+                    onClose={() => {}}
+                    inline={true}
+                    adminToken={localStorage.getItem("sw_admin_token")}
+                    apiClient={apiClient}
+                  />
+                </div>
                 {activeTab === "users" && (
                   <div className="admin-tab-content">
                     <header className="dashboard-header">
