@@ -16,15 +16,31 @@ if (typeof window !== "undefined") {
 
 function PwaInstallButton() {
   const [installPrompt, setInstallPrompt] = useState(() => deferredInstallPrompt);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(
+    () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true,
+  );
 
   useEffect(() => {
     const handleInstallAvailable = () => setInstallPrompt(deferredInstallPrompt);
+    const handleAppInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      setShowInstallHelp(false);
+    };
     window.addEventListener("switchear-install-prompt-available", handleInstallAvailable);
-    return () => window.removeEventListener("switchear-install-prompt-available", handleInstallAvailable);
+    window.addEventListener("appinstalled", handleAppInstalled);
+    return () => {
+      window.removeEventListener("switchear-install-prompt-available", handleInstallAvailable);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
   }, []);
 
   const handleInstall = async () => {
-    if (!installPrompt) return;
+    if (!installPrompt) {
+      setShowInstallHelp((visible) => !visible);
+      return;
+    }
     try {
       await installPrompt.prompt();
       setInstallPrompt(null);
@@ -33,16 +49,34 @@ function PwaInstallButton() {
     }
   };
 
-  if (!installPrompt) return null;
+  if (isInstalled) return null;
 
   return (
-    <button
-      type="button"
-      className="admin-install-btn"
-      onClick={handleInstall}
-    >
-      Instalar app
-    </button>
+    <div className="admin-install-actions">
+      <button
+        type="button"
+        className="admin-install-btn"
+        onClick={handleInstall}
+        aria-expanded={showInstallHelp}
+      >
+        Instalar app
+      </button>
+      {showInstallHelp && (
+        <div className="admin-install-help" role="status">
+          <p>
+            Si no se abre la instalación, usa el menú del navegador y elige
+            «Instalar aplicación» o «Instalar página como aplicación».
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowInstallHelp(false)}
+            aria-label="Cerrar instrucciones de instalación"
+          >
+            ×
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
