@@ -72,6 +72,19 @@
   font-weight: 800;
 }
 
+.whatsapp-diagnostic-reference {
+  display: block;
+  margin-top: 6px;
+  color: #fca5a5;
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.whatsapp-pairing-flow .whatsapp-diagnostic-reference {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
 .whatsapp-loading {
   display: flex;
   flex-direction: column;
@@ -494,7 +507,22 @@
   border-radius: 12px;
   background: rgba(8, 15, 27, 0.62);
   color: #f8fafc;
+  -webkit-text-fill-color: #f8fafc;
+  caret-color: #34d399;
+  color-scheme: dark;
   font-size: 1rem;
+}
+
+.whatsapp-phone-field .phone-input:-webkit-autofill,
+.whatsapp-phone-field .phone-input:-webkit-autofill:hover,
+.whatsapp-phone-field .phone-input:-webkit-autofill:focus,
+.whatsapp-phone-field .phone-input:autofill {
+  border-color: rgba(52, 211, 153, 0.45);
+  -webkit-text-fill-color: #f8fafc;
+  caret-color: #34d399;
+  -webkit-box-shadow: 0 0 0 1000px #101b2b inset;
+  box-shadow: 0 0 0 1000px #101b2b inset;
+  transition: background-color 99999s ease-out 0s;
 }
 
 .whatsapp-phone-field .phone-input:focus {

@@ -32,6 +32,7 @@ function WhatsAppManager({
   const [connectLoading, setConnectLoading] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
   const [error, setError] = useState("");
+  const [pairingDiagnosticId, setPairingDiagnosticId] = useState("");
   const [attemptsExhausted, setAttemptsExhausted] = useState(false);
   // El backend avisa por socket con code: "PAIRING_EXPIRED"
   const [pairingExpired, setPairingExpired] = useState(false);
@@ -46,7 +47,11 @@ function WhatsAppManager({
   const lastCredRef = useRef("");
   const staleCyclesRef = useRef(0);
   const isOpenRef = useRef(isOpen);
+  const statusRef = useRef(status);
+  const statusFetchRef = useRef(false);
+  const lastStatusFetchRef = useRef(0);
 
+  statusRef.current = status;
   useEffect(() => {
     isOpenRef.current = isOpen;
   }, [isOpen]);
@@ -71,27 +76,33 @@ function WhatsAppManager({
 
   // ── 1. Leer estado (SOLO lectura, nunca inicia conexión) ───────
   const fetchStatus = async () => {
+    if (statusFetchRef.current) return;
+    statusFetchRef.current = true;
+    lastStatusFetchRef.current = Date.now();
     try {
       setError("");
       const res = adminToken
         ? await apiClient.get("/whatsapp-qr", { headers: { Authorization: adminToken } })
         : await apiClient.get("/me/whatsapp/status");
 
-      setStatus(res.data.status || "disconnected");
+      const nextStatus = res.data.connected
+        ? "connected"
+        : res.data.status || "disconnected";
+      setStatus(nextStatus);
       setQrCode(res.data.qr || null);
       setPairingCode(res.data.pairingCode || null);
 
       // Un código vivo (o la sesión ya conectada) invalida el aviso de expiración.
       if (
         (res.data.status === "waiting_pairing_code" && res.data.pairingCode)
-        || res.data.status === "connected"
+        || nextStatus === "connected"
       ) {
         setPairingExpired(false);
       }
 
       // El backend recuerda el expiry por si se perdió el evento del socket
       // (modal cerrado, socket caído o backend reiniciado con nodemon).
-      if (res.data.pairingExpired && res.data.status !== "connected") {
+      if (res.data.pairingExpired && nextStatus !== "connected") {
         setPairingExpired(true);
         setPairingCode(null);
         setStatus("disconnected");
@@ -125,8 +136,12 @@ function WhatsAppManager({
       setQrCode(null);
       setPairingCode(null);
       setStatus((currentStatus) =>
-        currentStatus === "loading" ? "disconnected" : currentStatus,
+        ["loading", "connecting", "reconnecting"].includes(currentStatus)
+          ? "disconnected"
+          : currentStatus,
       );
+    } finally {
+      statusFetchRef.current = false;
     }
   };
 
@@ -272,18 +287,42 @@ function WhatsAppManager({
       const res = await apiClient.post(
         "/whatsapp-pairing-code",
         { phone },
-        { headers: { Authorization: adminToken } },
+        {
+          headers: { Authorization: adminToken },
+          timeout: 60000,
+        },
       );
+      if (!res.data.pairingCode) {
+        throw new Error("WhatsApp no devolvió un código. Intenta generarlo nuevamente.");
+      }
+      console.info("[Admin WhatsApp pairing] Code received from backend.", {
+        requestId: res.data.requestId,
+        status: res.data.status,
+        hasCode: Boolean(res.data.pairingCode),
+      });
+      setPairingDiagnosticId(res.data.requestId || "");
+      setAdminPhone(res.data.phone || phone);
       setPairingCode(res.data.pairingCode || null);
       setQrCode(null);
       setStatus("waiting_pairing_code");
       setPairingExpired(false);
       setShowAdminPhoneInput(false);
     } catch (err) {
-      console.error("Error generando código admin:", err);
+      console.error("[Admin WhatsApp pairing] Request failed.", {
+        requestId: err?.response?.data?.requestId,
+        httpStatus: err?.response?.status,
+        error: err?.response?.data?.error || err?.message,
+      });
+      setPairingDiagnosticId(err?.response?.data?.requestId || "");
       setPairingCode(null);
       setStatus("disconnected");
-      setError(err?.response?.data?.error || "No se pudo generar el código.");
+      setError(
+        err?.response?.data?.error ||
+          (err?.code === "ECONNABORTED"
+            ? "La generación está tardando más de lo esperado. Vuelve a intentarlo."
+            : err?.message) ||
+          "No se pudo generar el código. Intenta nuevamente.",
+      );
     } finally {
       setPairingLoading(false);
       pairingLoadingRef.current = false;
@@ -405,10 +444,19 @@ function WhatsAppManager({
       };
       const initialFetch = setTimeout(bootstrap, 0);
       const interval = setInterval(() => {
-        if (!pairingLoadingRef.current && !connectLoadingRef.current && !busyRef.current) {
+        const isPairingOrConnecting = adminToken
+          && ["connecting", "reconnecting", "waiting_pairing_code"].includes(statusRef.current);
+        const pollInterval = isPairingOrConnecting ? 1500 : 5000;
+        if (Date.now() - lastStatusFetchRef.current < pollInterval) return;
+        if (
+          !statusFetchRef.current
+          && !pairingLoadingRef.current
+          && !connectLoadingRef.current
+          && !busyRef.current
+        ) {
           fetchStatus();
         }
-      }, 5000);
+      }, 500);
       return () => {
         clearTimeout(initialFetch);
         clearInterval(interval);
@@ -505,7 +553,18 @@ function WhatsAppManager({
       )}
 
       <div className="whatsapp-manager-body" aria-busy={status === "loading"}>
-        {error && <div className="sw-modal-error">{error}</div>}
+        {error && (
+          <div className="sw-modal-error">
+            <span>
+              {error}
+              {pairingDiagnosticId && (
+                <small className="whatsapp-diagnostic-reference">
+                  Referencia para revisar los logs: {pairingDiagnosticId}
+                </small>
+              )}
+            </span>
+          </div>
+        )}
 
         {status === "loading" && (
           <div className="whatsapp-loading whatsapp-status-loading" role="status" aria-live="polite">
@@ -752,7 +811,8 @@ function WhatsAppManager({
                   />
                 </div>
                 <small className="whatsapp-phone-hint">
-                  Ejemplo: +57 seguido de tu número de celular
+                  Debe ser el mismo número de la cuenta abierta en el teléfono donde ingresarás el código.
+                  Incluye el indicativo del país, por ejemplo +57.
                 </small>
                 <div className="whatsapp-actions">
                   <button
@@ -853,6 +913,11 @@ function WhatsAppManager({
                 <div className="whatsapp-flow-note" aria-live="polite">
                   El código vence en aproximadamente 2 minutos. Si expira, genera uno nuevo.
                 </div>
+                {pairingDiagnosticId && (
+                  <small className="whatsapp-diagnostic-reference">
+                    Referencia de diagnóstico: {pairingDiagnosticId}
+                  </small>
+                )}
                 <div className="whatsapp-actions">
                   <button className="sw-btn sw-btn-secondary" onClick={handleNewCode} disabled={busy || status === "reconnecting"}>
                     {pairingLoading ? "Generando..." : "Generar otro código"}
@@ -928,7 +993,7 @@ function WhatsAppManager({
             status,
           ) &&
           status !== "connecting" && (
-            <div className="whatsapp-disconnected">
+            <div className="whatsapp-disconnected whatsapp-retry-card whatsapp-code-request">
               <div className="whatsapp-status-icon warning">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
@@ -936,10 +1001,12 @@ function WhatsAppManager({
                   <line x1="12" y1="17" x2="12.01" y2="17"></line>
                 </svg>
               </div>
-              <h3>Genera un código de vinculación</h3>
+              <span className="whatsapp-flow-eyebrow">VINCULACIÓN POR CÓDIGO</span>
+              <h3>Conecta el WhatsApp del bot</h3>
               <p>
-                El código dura aproximadamente 2 minutos y solo se genera cuando
-                tú lo pides: cada llamada invalida el anterior.
+                Solicita un código y, en WhatsApp, ve a Dispositivos vinculados
+                &gt; Vincular con número de teléfono para ingresarlo. Es temporal
+                y solo se genera cuando lo pides.
               </p>
               <div className="whatsapp-actions">
                 <button
