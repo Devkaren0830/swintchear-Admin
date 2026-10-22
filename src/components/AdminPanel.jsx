@@ -4,6 +4,48 @@ import adminApi from "../api.js";
 import WhatsAppManager from "./WhatsAppManager.jsx";
 import "./AdminPanel.css";
 
+let deferredInstallPrompt = null;
+
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    window.dispatchEvent(new Event("switchear-install-prompt-available"));
+  });
+}
+
+function PwaInstallButton() {
+  const [installPrompt, setInstallPrompt] = useState(() => deferredInstallPrompt);
+
+  useEffect(() => {
+    const handleInstallAvailable = () => setInstallPrompt(deferredInstallPrompt);
+    window.addEventListener("switchear-install-prompt-available", handleInstallAvailable);
+    return () => window.removeEventListener("switchear-install-prompt-available", handleInstallAvailable);
+  }, []);
+
+  const handleInstall = async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      setInstallPrompt(null);
+    } catch (error) {
+      console.error("No se pudo abrir la instalación de Switchear Admin:", error);
+    }
+  };
+
+  if (!installPrompt) return null;
+
+  return (
+    <button
+      type="button"
+      className="admin-install-btn"
+      onClick={handleInstall}
+    >
+      Instalar app
+    </button>
+  );
+}
+
 function AdminPasswordInput(props) {
   const [isVisible, setIsVisible] = useState(false);
 
@@ -533,6 +575,7 @@ function AdminPanel({ apiClient = adminApi }) {
               <h2>Administración</h2>
             </span>
           </div>
+          <PwaInstallButton />
         </div>
 
         <div className="sw-admin-body">

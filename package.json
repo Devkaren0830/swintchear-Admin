@@ -17,5 +17,7 @@
     "socket.io-client": "^4.8.3",
     "vite": "^8.0.12"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "vite-plugin-pwa": "^1.3.0"
+  }
 }

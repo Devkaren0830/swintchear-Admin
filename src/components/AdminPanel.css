@@ -65,6 +65,23 @@
   font-weight: 650;
 }
 
+.admin-install-btn {
+  min-height: 40px;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--accent-gradient);
+  color: #062b1a;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-install-btn:hover {
+  filter: brightness(1.08);
+}
+
 .sw-admin-body {
   flex: 1;
   display: flex;
