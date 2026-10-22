@@ -61,9 +61,7 @@ body {
   color: var(--text-primary);
   min-height: 100vh;
   min-height: 100dvh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: block;
   overflow-x: hidden;
   background-image: radial-gradient(circle at 10% 20%, var(--accent-glow) 0%, transparent 34%);
   background-attachment: fixed;
@@ -94,21 +92,7 @@ input {
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 20px;
-}
-
-@media (max-width: 768px) {
-  body {
-    align-items: stretch;
-  }
-
-  #root {
-    padding: 0;
-    align-items: stretch;
-  }
+  display: block;
 }
 
 /* Custom Scrollbars */

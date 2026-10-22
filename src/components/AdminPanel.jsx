@@ -23,7 +23,7 @@ function AdminPasswordInput(props) {
   );
 }
 
-function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
+function AdminPanel({ apiClient = adminApi }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(() =>
     Boolean(localStorage.getItem("sw_admin_token")),
@@ -177,7 +177,6 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
   }, [activeTab, adminRequest, apiClient, refreshSupportTickets, selectedSupportTicketId]);
 
   useEffect(() => {
-    if (!isOpen) return undefined;
     if (!localStorage.getItem("sw_admin_token")) {
       setCheckingSession(false);
       return undefined;
@@ -211,15 +210,13 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
     return () => {
       cancelled = true;
     };
-  }, [adminRequest, apiClient, isOpen]);
+  }, [adminRequest, apiClient]);
 
   useEffect(() => {
-    if (!isLoggedIn || !isOpen) return undefined;
+    if (!isLoggedIn) return undefined;
     const interval = window.setInterval(() => refreshSupportTickets(), 15000);
     return () => window.clearInterval(interval);
-  }, [isLoggedIn, isOpen, refreshSupportTickets]);
-
-  if (!isOpen) return null;
+  }, [isLoggedIn, refreshSupportTickets]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -522,8 +519,8 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
   );
 
   return (
-    <div className="sw-admin-overlay" onClick={onClose}>
-      <div className="sw-admin-modal" onClick={(e) => e.stopPropagation()}>
+    <main className="sw-admin-app">
+      <div className="sw-admin-shell">
         <div className="sw-admin-header">
           <div className="sw-admin-header-brand">
             <span className="sw-admin-header-mark" aria-hidden="true">
@@ -536,9 +533,6 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
               <h2>Administración</h2>
             </span>
           </div>
-          {onClose && (
-            <button className="sw-admin-close" onClick={onClose} aria-label="Cerrar panel">×</button>
-          )}
         </div>
 
         <div className="sw-admin-body">
@@ -1272,7 +1266,7 @@ function AdminPanel({ isOpen, onClose, apiClient = adminApi }) {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
