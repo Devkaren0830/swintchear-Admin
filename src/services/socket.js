@@ -3,7 +3,9 @@ import { io } from "socket.io-client";
 
 const SOCKET_URL =
   import.meta.env.VITE_SOCKET_URL ||
-  (import.meta.env.DEV ? window.location.origin : "http://localhost:4000");
+  (import.meta.env.DEV
+    ? window.location.origin
+    : import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, ""));
 
 // Obtenemos el token del localStorage
 const getToken = () => localStorage.getItem("sw_token");

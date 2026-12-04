@@ -1,0 +1,14 @@
+{
+  "appId": "com.switchear.admin.dev",
+  "appName": "Switchear Admin Dev",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http"
+  },
+  "plugins": {
+    "Keyboard": {
+      "resize": "none",
+      "scrollPadding": false
+    }
+  }
+}

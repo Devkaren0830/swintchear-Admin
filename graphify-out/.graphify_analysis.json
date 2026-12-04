@@ -1,0 +1,290 @@
+{
+  "communities": {
+    "0": [
+      "package_dependencies_react",
+      "ref_react",
+      "ref_virtual_pwa_register",
+      "src_api",
+      "src_api_adminapi",
+      "src_api_getapibaseurl",
+      "src_app",
+      "src_app_app",
+      "src_components_whatsappmanager",
+      "src_components_whatsappmanager_normalizemode",
+      "src_components_whatsappmanager_whatsappmanager",
+      "src_index",
+      "src_main",
+      "src_services_socket",
+      "src_services_socket_gettoken",
+      "src_services_socket_socket"
+    ],
+    "1": [
+      "src_components_adminpanel",
+      "src_components_adminpanel_adminpanel",
+      "src_components_adminpanel_adminpasswordinput",
+      "src_components_adminpanel_pwainstallbutton",
+      "src_services_pushnotifications",
+      "src_services_pushnotifications_addadminpushactionlistener",
+      "src_services_pushnotifications_addadminpushreceivedlistener",
+      "src_services_pushnotifications_ensurepushlisteners",
+      "src_services_pushnotifications_registeradminpushnotifications",
+      "src_services_pushnotifications_registertokenwithbackend",
+      "src_services_pushnotifications_requestadminpushnotifications",
+      "src_services_pushnotifications_supportsadminpushnotifications",
+      "src_services_pushnotifications_unregisteradminpushnotifications"
+    ],
+    "2": [
+      "android_app_src_androidtest_java_com_getcapacitor_myapp_exampleinstrumentedtest",
+      "android_app_src_androidtest_java_com_getcapacitor_myapp_exampleinstrumentedtest_exampleinstrumentedtest",
+      "android_app_src_androidtest_java_com_getcapacitor_myapp_exampleinstrumentedtest_exampleinstrumentedtest_useappcontext",
+      "android_app_src_test_java_com_getcapacitor_myapp_exampleunittest",
+      "android_app_src_test_java_com_getcapacitor_myapp_exampleunittest_exampleunittest",
+      "android_app_src_test_java_com_getcapacitor_myapp_exampleunittest_exampleunittest_addition_iscorrect",
+      "androidx_test_ext_junit_runners_androidjunit4",
+      "assert",
+      "context",
+      "instrumentationregistry",
+      "org_junit_runner_runwith",
+      "org_junit_test"
+    ],
+    "3": [
+      "package_scripts",
+      "package_scripts_android",
+      "package_scripts_android_dev",
+      "package_scripts_android_install_dev",
+      "package_scripts_android_prod",
+      "package_scripts_build",
+      "package_scripts_build_dev",
+      "package_scripts_build_prod",
+      "package_scripts_dev",
+      "package_scripts_preview",
+      "package_scripts_sync_android"
+    ],
+    "4": [
+      "package_dependencies_vite",
+      "package_dependencies_vitejs_plugin_react",
+      "package_devdependencies",
+      "package_devdependencies_vite_plugin_pwa",
+      "ref_vite",
+      "ref_vite_plugin_pwa",
+      "ref_vitejs_plugin_react",
+      "vite_config"
+    ],
+    "5": [
+      "package_dependencies",
+      "package_dependencies_axios",
+      "package_dependencies_capacitor_push_notifications",
+      "package_dependencies_lucide_react",
+      "ref_axios",
+      "ref_capacitor_push_notifications",
+      "ref_lucide_react"
+    ],
+    "6": [
+      "vercel",
+      "vercel_buildcommand",
+      "vercel_framework",
+      "vercel_installcommand",
+      "vercel_outputdirectory",
+      "vercel_rewrites",
+      "vercel_schema"
+    ],
+    "7": [
+      "package",
+      "package_name",
+      "package_private",
+      "package_type",
+      "package_version"
+    ],
+    "8": [
+      "android_gradlew",
+      "android_gradlew__entry",
+      "android_gradlew_die",
+      "android_gradlew_warn"
+    ],
+    "9": [
+      "android_app_src_main_java_com_switchear_admin_mainactivity",
+      "android_app_src_main_java_com_switchear_admin_mainactivity_mainactivity",
+      "com_getcapacitor_bridgeactivity"
+    ],
+    "10": [
+      "ref_node_fs",
+      "scripts_select_capacitor_config",
+      "scripts_select_capacitor_config_configs"
+    ],
+    "11": [
+      "package_dependencies_capacitor_android",
+      "ref_capacitor_android"
+    ],
+    "12": [
+      "package_dependencies_capacitor_cli",
+      "ref_capacitor_cli"
+    ],
+    "13": [
+      "package_dependencies_capacitor_core",
+      "ref_capacitor_core"
+    ],
+    "14": [
+      "package_dependencies_react_dom",
+      "ref_react_dom"
+    ],
+    "15": [
+      "package_dependencies_socket_io_client",
+      "ref_socket_io_client"
+    ],
+    "16": [
+      "android_app_build"
+    ],
+    "17": [
+      "android_app_capacitor_build"
+    ],
+    "18": [
+      "android_build"
+    ],
+    "19": [
+      "android_capacitor_settings"
+    ],
+    "20": [
+      "android_settings"
+    ],
+    "21": [
+      "android_variables"
+    ]
+  },
+  "cohesion": {
+    "0": 0.175,
+    "1": 0.44871794871794873,
+    "2": 0.24242424242424243,
+    "3": 0.18181818181818182,
+    "4": 0.25,
+    "5": 0.2857142857142857,
+    "6": 0.2857142857142857,
+    "7": 0.4,
+    "8": 0.8333333333333334,
+    "9": 1.0,
+    "10": 0.6666666666666666,
+    "11": 1.0,
+    "12": 1.0,
+    "13": 1.0,
+    "14": 1.0,
+    "15": 1.0,
+    "16": 1.0,
+    "17": 1.0,
+    "18": 1.0,
+    "19": 1.0,
+    "20": 1.0,
+    "21": 1.0
+  },
+  "gods": [
+    {
+      "id": "src_components_adminpanel_adminpanel",
+      "label": "AdminPanel()",
+      "degree": 12
+    },
+    {
+      "id": "package_scripts",
+      "label": "scripts",
+      "degree": 11
+    },
+    {
+      "id": "src_services_pushnotifications_supportsadminpushnotifications",
+      "label": "supportsAdminPushNotifications()",
+      "degree": 7
+    },
+    {
+      "id": "src_services_pushnotifications_registeradminpushnotifications",
+      "label": "registerAdminPushNotifications()",
+      "degree": 7
+    },
+    {
+      "id": "src_services_pushnotifications_requestadminpushnotifications",
+      "label": "requestAdminPushNotifications()",
+      "degree": 6
+    },
+    {
+      "id": "ref_capacitor_core",
+      "label": "@capacitor/core",
+      "degree": 5
+    },
+    {
+      "id": "ref_react",
+      "label": "react",
+      "degree": 5
+    },
+    {
+      "id": "src_api_adminapi",
+      "label": "adminApi",
+      "degree": 5
+    },
+    {
+      "id": "android_app_src_androidtest_java_com_getcapacitor_myapp_exampleinstrumentedtest_exampleinstrumentedtest",
+      "label": "ExampleInstrumentedTest",
+      "degree": 4
+    },
+    {
+      "id": "src_components_whatsappmanager_whatsappmanager",
+      "label": "WhatsAppManager()",
+      "degree": 4
+    }
+  ],
+  "surprises": [
+    {
+      "source": "App()",
+      "target": "AdminPanel()",
+      "source_files": [
+        "src/App.jsx",
+        "src/components/AdminPanel.jsx"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "bridges separate communities"
+    },
+    {
+      "source": "AdminPanel()",
+      "target": "WhatsAppManager()",
+      "source_files": [
+        "src/components/AdminPanel.jsx",
+        "src/components/WhatsAppManager.jsx"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "bridges separate communities"
+    },
+    {
+      "source": "AdminPanel()",
+      "target": "addAdminPushActionListener()",
+      "source_files": [
+        "src/components/AdminPanel.jsx",
+        "src/services/pushNotifications.js"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "cross-file semantic connection"
+    },
+    {
+      "source": "AdminPanel()",
+      "target": "addAdminPushReceivedListener()",
+      "source_files": [
+        "src/components/AdminPanel.jsx",
+        "src/services/pushNotifications.js"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "cross-file semantic connection"
+    },
+    {
+      "source": "AdminPanel()",
+      "target": "registerAdminPushNotifications()",
+      "source_files": [
+        "src/components/AdminPanel.jsx",
+        "src/services/pushNotifications.js"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "cross-file semantic connection"
+    }
+  ],
+  "tokens": {
+    "input": 0,
+    "output": 0
+  }
+}

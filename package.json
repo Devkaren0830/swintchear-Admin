@@ -4,11 +4,22 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 0.0.0.0 --port 5174 --strictPort",
     "build": "vite build",
-    "preview": "vite preview"
+    "build:dev": "vite build --mode development",
+    "build:prod": "vite build --mode production",
+    "preview": "vite preview --host 0.0.0.0 --port 5174 --strictPort",
+    "android": "cap open android",
+    "sync:android": "cap sync android",
+    "android:dev": "npm run build:dev && node scripts/select-capacitor-config.mjs development && cap sync android && cd android && ./gradlew assembleDevelopmentDebug",
+    "android:install:dev": "npm run build:dev && node scripts/select-capacitor-config.mjs development && cap sync android && cd android && ./gradlew installDevelopmentDebug",
+    "android:prod": "npm run build:prod && node scripts/select-capacitor-config.mjs production && cap sync android && cd android && ./gradlew assembleProductionRelease"
   },
   "dependencies": {
+    "@capacitor/android": "^8.5.0",
+    "@capacitor/cli": "^7.6.8",
+    "@capacitor/core": "^8.5.0",
+    "@capacitor/push-notifications": "^8.1.2",
     "@vitejs/plugin-react": "^6.0.1",
     "axios": "^1.18.1",
     "lucide-react": "^1.21.0",

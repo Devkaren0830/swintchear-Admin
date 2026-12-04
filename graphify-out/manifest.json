@@ -1,0 +1,149 @@
+{
+  "android/app/build.gradle": {
+    "mtime": 1792763095.3919697,
+    "seen": 1796391302.8237288,
+    "ast_hash": "1e642e4dca5966ef6609113d8e4ddf1e",
+    "semantic_hash": "1e642e4dca5966ef6609113d8e4ddf1e"
+  },
+  "android/app/capacitor.build.gradle": {
+    "mtime": 1792951164.2356656,
+    "seen": 1796391302.823835,
+    "ast_hash": "c1016256e4c46d98a2208bab99665a59",
+    "semantic_hash": "c1016256e4c46d98a2208bab99665a59"
+  },
+  "android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java": {
+    "mtime": 1788213756.0,
+    "seen": 1796391302.8239083,
+    "ast_hash": "fbaf7cc870c663eb52dcf218531c439d",
+    "semantic_hash": "fbaf7cc870c663eb52dcf218531c439d"
+  },
+  "android/app/src/main/java/com/switchear/admin/MainActivity.java": {
+    "mtime": 1792763039.3778193,
+    "seen": 1796391302.824015,
+    "ast_hash": "af057507760dc993b08c832f295d5ec1",
+    "semantic_hash": "af057507760dc993b08c832f295d5ec1"
+  },
+  "android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java": {
+    "mtime": 1788213756.0,
+    "seen": 1796391302.8241196,
+    "ast_hash": "e91b4501c14da821682fa5c26a16d616",
+    "semantic_hash": "e91b4501c14da821682fa5c26a16d616"
+  },
+  "android/build.gradle": {
+    "mtime": 1788213756.0,
+    "seen": 1796391302.8242211,
+    "ast_hash": "edcd663b51acb2986e22ef151e00036f",
+    "semantic_hash": "edcd663b51acb2986e22ef151e00036f"
+  },
+  "android/capacitor.settings.gradle": {
+    "mtime": 1792951164.232776,
+    "seen": 1796391302.824283,
+    "ast_hash": "14c4a359375627733c6363af7417e462",
+    "semantic_hash": "14c4a359375627733c6363af7417e462"
+  },
+  "android/gradlew": {
+    "mtime": 1788213756.0,
+    "seen": 1796391302.824344,
+    "ast_hash": "f092910dfa8e47c5a37a452c3f6baf8a",
+    "semantic_hash": "f092910dfa8e47c5a37a452c3f6baf8a"
+  },
+  "android/settings.gradle": {
+    "mtime": 1788213756.0,
+    "seen": 1796391302.824404,
+    "ast_hash": "f6cd925b3f859e23c3d819fe2459e0e4",
+    "semantic_hash": "f6cd925b3f859e23c3d819fe2459e0e4"
+  },
+  "android/variables.gradle": {
+    "mtime": 1788213756.0,
+    "seen": 1796391302.8244796,
+    "ast_hash": "7f844007d51d16140dbd0903de821b18",
+    "semantic_hash": "7f844007d51d16140dbd0903de821b18"
+  },
+  "capacitor.config.development.json": {
+    "mtime": 1792948343.2521472,
+    "seen": 1796391302.8245418,
+    "ast_hash": "2ee5602bb39c7fbfb07fb5c1e536ee07",
+    "semantic_hash": "2ee5602bb39c7fbfb07fb5c1e536ee07",
+    "ast_empty": true
+  },
+  "capacitor.config.json": {
+    "mtime": 1792951160.7284963,
+    "seen": 1796391302.824546,
+    "ast_hash": "2ee5602bb39c7fbfb07fb5c1e536ee07",
+    "semantic_hash": "2ee5602bb39c7fbfb07fb5c1e536ee07",
+    "ast_empty": true
+  },
+  "capacitor.config.production.json": {
+    "mtime": 1792762772.5774293,
+    "seen": 1796391302.8245497,
+    "ast_hash": "5c3072b039fe806c831cf7e6d513352d",
+    "semantic_hash": "5c3072b039fe806c831cf7e6d513352d",
+    "ast_empty": true
+  },
+  "package.json": {
+    "mtime": 1792763799.6063266,
+    "seen": 1796391302.824553,
+    "ast_hash": "1cd6fb44abe155c44633f8644fcedd91",
+    "semantic_hash": "1cd6fb44abe155c44633f8644fcedd91"
+  },
+  "scripts/select-capacitor-config.mjs": {
+    "mtime": 1792763350.573576,
+    "seen": 1796391302.824609,
+    "ast_hash": "04b5a9d9dd0b0b9990ffd155f04acccc",
+    "semantic_hash": "04b5a9d9dd0b0b9990ffd155f04acccc"
+  },
+  "src/App.jsx": {
+    "mtime": 1792636708.6700752,
+    "seen": 1796391302.824671,
+    "ast_hash": "866bfe4c72d89d3821534e2474f8bfba",
+    "semantic_hash": "866bfe4c72d89d3821534e2474f8bfba"
+  },
+  "src/api.js": {
+    "mtime": 1796391032.9753947,
+    "seen": 1796391302.8247313,
+    "ast_hash": "e1ffe1c11f4bcce1716e88586fa5d381",
+    "semantic_hash": "e1ffe1c11f4bcce1716e88586fa5d381"
+  },
+  "src/components/AdminPanel.jsx": {
+    "mtime": 1796391032.9773424,
+    "seen": 1796391302.8247902,
+    "ast_hash": "2add228b1d7fd65010522b976c9f89dc",
+    "semantic_hash": "2add228b1d7fd65010522b976c9f89dc"
+  },
+  "src/components/WhatsAppManager.jsx": {
+    "mtime": 1792634951.2453787,
+    "seen": 1796391302.8248558,
+    "ast_hash": "f42d154d393197b900d9b3a6f3f76a05",
+    "semantic_hash": "f42d154d393197b900d9b3a6f3f76a05"
+  },
+  "src/main.jsx": {
+    "mtime": 1792639313.4339359,
+    "seen": 1796391302.8249204,
+    "ast_hash": "a96458183467eb646731d586fe3a71b2",
+    "semantic_hash": "a96458183467eb646731d586fe3a71b2"
+  },
+  "src/services/pushNotifications.js": {
+    "mtime": 1792763771.8223426,
+    "seen": 1796391302.8249798,
+    "ast_hash": "ce54ba9b2eac6276e1abdcee1029765e",
+    "semantic_hash": "ce54ba9b2eac6276e1abdcee1029765e"
+  },
+  "src/services/socket.js": {
+    "mtime": 1792763350.5774071,
+    "seen": 1796391302.8250442,
+    "ast_hash": "183722a285a41d8a9bebd9800753bc3b",
+    "semantic_hash": "183722a285a41d8a9bebd9800753bc3b"
+  },
+  "vercel.json": {
+    "mtime": 1792154370.0802193,
+    "seen": 1796391302.8251095,
+    "ast_hash": "a8613d0837dbe5d60fd704f496ab9184",
+    "semantic_hash": "a8613d0837dbe5d60fd704f496ab9184"
+  },
+  "vite.config.js": {
+    "mtime": 1792763525.7324872,
+    "seen": 1796391302.8251646,
+    "ast_hash": "6fd74317fa4af740cacdd0b71cf872af",
+    "semantic_hash": "6fd74317fa4af740cacdd0b71cf872af"
+  }
+}

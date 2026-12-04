@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Eye, EyeOff } from "lucide-react";
 import adminApi from "../api.js";
+import {
+  addAdminPushActionListener,
+  addAdminPushReceivedListener,
+  registerAdminPushNotifications,
+  requestAdminPushNotifications,
+  supportsAdminPushNotifications,
+  unregisterAdminPushNotifications,
+} from "../services/pushNotifications.js";
 import WhatsAppManager from "./WhatsAppManager.jsx";
 import "./AdminPanel.css";
 
@@ -49,7 +58,7 @@ function PwaInstallButton() {
     }
   };
 
-  if (isInstalled) return null;
+  if (Capacitor.isNativePlatform() || isInstalled) return null;
 
   return (
     <div className="admin-install-actions">
@@ -253,6 +262,16 @@ function AdminPanel({ apiClient = adminApi }) {
   }, [activeTab, adminRequest, apiClient, refreshSupportTickets, selectedSupportTicketId]);
 
   useEffect(() => {
+    const onExpired = () => {
+      setIsLoggedIn(false);
+      setActiveTab("dashboard");
+      setError("Tu sesión expiró. Inicia sesión de nuevo.");
+    };
+    window.addEventListener("admin-session-expired", onExpired);
+    return () => window.removeEventListener("admin-session-expired", onExpired);
+  }, []);
+
+  useEffect(() => {
     if (!localStorage.getItem("sw_admin_token")) {
       setCheckingSession(false);
       return undefined;
@@ -294,6 +313,44 @@ function AdminPanel({ apiClient = adminApi }) {
     return () => window.clearInterval(interval);
   }, [isLoggedIn, refreshSupportTickets]);
 
+  useEffect(() => {
+    if (!isLoggedIn || !supportsAdminPushNotifications()) return undefined;
+
+    let active = true;
+    let pushListeners = [];
+    registerAdminPushNotifications().catch((pushError) => {
+      console.error("No se pudieron activar las notificaciones push de Admin:", pushError);
+    });
+    const showSupportNotification = (event) => {
+      const notification = event.notification || event;
+      const data = notification.data || {};
+      setSupportNotice({
+        ticketId: data.ticketId || null,
+        phone: data.phone || "",
+        message: data.body || notification.body || "Hay un nuevo mensaje de soporte.",
+      });
+      setActiveTab("support");
+      void refreshSupportTickets();
+    };
+    Promise.all([
+      addAdminPushReceivedListener(showSupportNotification),
+      addAdminPushActionListener(showSupportNotification),
+    ]).then((listeners) => {
+      if (!active) {
+        listeners.forEach((listener) => void listener?.remove());
+        return;
+      }
+      pushListeners = listeners;
+    }).catch((pushError) => {
+      console.error("No se pudo escuchar las notificaciones push de Admin:", pushError);
+    });
+
+    return () => {
+      active = false;
+      pushListeners.forEach((listener) => void listener?.remove());
+    };
+  }, [isLoggedIn, refreshSupportTickets]);
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
@@ -310,13 +367,26 @@ function AdminPanel({ apiClient = adminApi }) {
       }
     } catch (err) {
       console.error("No se pudo iniciar sesión en administración:", err);
-      setError("No se pudo iniciar sesión. Verifica tus datos o intenta más tarde.");
+      if (err.response?.status === 401) {
+        setError("El usuario o la contraseña no son correctos.");
+      } else if (err.response) {
+        setError(
+          err.response.data?.error
+            || err.response.data?.message
+            || "El servidor no pudo iniciar sesión. Intenta de nuevo más tarde.",
+        );
+      } else {
+        setError(
+          "No se pudo conectar con el servidor. Comprueba el cable USB y que el backend esté encendido.",
+        );
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const handleLogout = () => {
+    void unregisterAdminPushNotifications();
     setIsLoggedIn(false);
     localStorage.removeItem("sw_admin_token");
     localStorage.removeItem("sw_admin_username");
@@ -561,6 +631,24 @@ function AdminPanel({ apiClient = adminApi }) {
   };
 
   const requestDesktopNotifications = async () => {
+    if (supportsAdminPushNotifications()) {
+      try {
+        const enabled = await requestAdminPushNotifications();
+        if (enabled) {
+          setSupportNotice({
+            message: "Las notificaciones push están activadas.",
+            phone: "",
+            ticketId: null,
+          });
+        } else {
+          setTabError("No se autorizó el permiso de notificaciones.");
+        }
+      } catch (notificationError) {
+        console.error("No se pudieron activar las notificaciones push:", notificationError);
+        setTabError("No se pudieron activar las notificaciones push.");
+      }
+      return;
+    }
     if (!("Notification" in window)) {
       setTabError("Este navegador no admite avisos de escritorio.");
       return;
@@ -888,9 +976,9 @@ function AdminPanel({ apiClient = adminApi }) {
                           <tbody>
                             {users.map((user) => (
                               <tr key={user.id}>
-                                <td>{user.name || "Sin nombre"}</td>
-                                <td>{user.phone}</td>
-                                <td>
+                                <td data-label="Usuario" className="user-name-cell">{user.name || "Sin nombre"}</td>
+                                <td data-label="Teléfono" className="user-phone-cell">{user.phone}</td>
+                                <td data-label="Estado">
                                   <span className={`user-status ${user.account_status}`}>
                                     {user.account_status === "active"
                                       ? "Activo"
@@ -904,7 +992,7 @@ function AdminPanel({ apiClient = adminApi }) {
                                     </small>
                                   )}
                                 </td>
-                                <td>
+                                <td data-label="Reportes">
                                   <span className={`user-report-count ${Number(user.report_count) > 0 ? "has-reports" : ""}`}>
                                     {Number(user.report_count || 0)}
                                   </span>
@@ -914,17 +1002,17 @@ function AdminPanel({ apiClient = adminApi }) {
                                     </small>
                                   )}
                                 </td>
-                                <td>
+                                <td data-label="Registro">
                                   {user.created_at
                                     ? new Date(user.created_at).toLocaleDateString("es-CO")
                                     : "—"}
                                 </td>
-                                <td>
+                                <td data-label="Última actividad">
                                   {user.last_seen
                                     ? new Date(user.last_seen).toLocaleString("es-CO")
                                     : "—"}
                                 </td>
-                                <td className="admin-user-actions">
+                                <td data-label="Acciones" className="admin-user-actions">
                                   <button
                                     type="button"
                                     className={`user-action-btn ${user.account_status === "active" ? "block" : "activate"}`}
@@ -1029,13 +1117,16 @@ function AdminPanel({ apiClient = adminApi }) {
                         </p>
                       </div>
                       <div className="admin-support-header-actions">
-                        {"Notification" in window && Notification.permission !== "granted" && (
+                        {(supportsAdminPushNotifications() ||
+                          ("Notification" in window && Notification.permission !== "granted")) && (
                           <button
                             type="button"
                             className="admin-refresh-btn"
                             onClick={requestDesktopNotifications}
                           >
-                            Activar avisos
+                            {supportsAdminPushNotifications()
+                              ? "Activar notificaciones"
+                              : "Activar avisos"}
                           </button>
                         )}
                         <button

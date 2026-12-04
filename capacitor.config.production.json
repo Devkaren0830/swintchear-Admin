@@ -1,0 +1,11 @@
+{
+  "appId": "com.switchear.admin",
+  "appName": "Switchear Admin",
+  "webDir": "dist",
+  "plugins": {
+    "Keyboard": {
+      "resize": "none",
+      "scrollPadding": false
+    }
+  }
+}
